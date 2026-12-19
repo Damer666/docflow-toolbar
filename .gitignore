@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+.idea/
+.vscode/
+
+# 内部开发笔记，不随仓库发布
+开发经验.md

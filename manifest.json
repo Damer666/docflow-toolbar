@@ -1,0 +1,9 @@
+{
+  "id": "docflow-toolbar",
+  "name": "DocFlow 文档工具栏",
+  "version": "1.0.15",
+  "minAppVersion": "1.4.5",
+  "description": "Add a lightweight editing toolbar with Markdown formatting, optional font sizes, text colors, highlights, a floating selection toolbar, and a format painter.",
+  "author": "党猛",
+  "isDesktopOnly": false
+}
