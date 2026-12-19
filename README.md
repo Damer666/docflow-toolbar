@@ -1,4 +1,4 @@
-# DocFlow 文档工具栏
+# DocFlow Toolbar
 
 为 Obsidian 提供轻量、顺手的文档编辑工具栏。常用格式操作集中在固定工具栏中，选中文字后还会出现浮动工具栏，减少鼠标和键盘之间的切换。
 
@@ -50,14 +50,14 @@ HTML 增强格式使用 Obsidian 支持的 `<span style="...">` 和原生 HTML �
 
 ### 通过社区插件目录安装
 
-插件审核通过后，可在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 `DocFlow` 并安装。
+插件审核通过后，可在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 `DocFlow Toolbar` 并安装。
 
 ### 手动安装
 
 1. 从最新 [Release](https://github.com/Damer666/docflow-toolbar/releases) 下载 `main.js`、`manifest.json` 和 `styles.css`。
 2. 将三个文件放入 `.obsidian/plugins/docflow-toolbar/`。
 3. 重新加载 Obsidian。
-4. 在 **设置 → 第三方插件** 中启用 **DocFlow 文档工具栏**。
+4. 在 **设置 → 第三方插件** 中启用 **DocFlow Toolbar**。
 
 ## 设置
 
@@ -85,7 +85,7 @@ npm run build
 
 ## 隐私
 
-DocFlow 不收集、不上传、不分析任何笔记内容。所有格式操作均在本地完成。
+DocFlow Toolbar 不收集、不上传、不分析任何笔记内容。所有格式操作均在本地完成。
 
 ## 许可证
 

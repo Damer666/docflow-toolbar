@@ -112,7 +112,7 @@ class DocToolbarSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
-    containerEl.createEl("h2", { text: "DocFlow 文档工具栏" });
+    containerEl.createEl("h2", { text: "DocFlow Toolbar" });
     containerEl.createEl("p", {
       text: "参考腾讯文档的紧凑编辑体验。默认使用 Obsidian 原生 Markdown；开启 HTML 增强格式后，可使用字号、字体颜色及合并的高亮/背景色，内容会写入 <span style=\"...\"> 或 <mark>。这类样式离开 Obsidian 后可能无法显示。", 
       cls: "docflow-setting-note",
