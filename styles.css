@@ -64,8 +64,8 @@
   user-select: none;
 }
 
-.docflow-floating-toolbar[hidden] {
-  display: none !important;
+.docflow-floating-toolbar.docflow-floating-toolbar[hidden] {
+  display: none;
 }
 
 .docflow-floating-toolbar .docflow-toolbar-button,
@@ -77,7 +77,11 @@
 
 .docflow-floating-toolbar .docflow-color-main {
   flex-basis: 30px;
-  border-radius: 7px 0 0 7px !important;
+}
+
+.docflow-toolbar .docflow-color-control button.docflow-color-main,
+.docflow-floating-toolbar .docflow-color-control button.docflow-color-main {
+  border-radius: 7px 0 0 7px;
 }
 
 .docflow-floating-toolbar .docflow-color-toggle {
@@ -133,8 +137,9 @@
   outline-offset: 1px;
 }
 
-.docflow-toolbar-button[hidden] {
-  display: none !important;
+.docflow-toolbar .docflow-toolbar-button[hidden],
+.docflow-floating-toolbar .docflow-toolbar-button[hidden] {
+  display: none;
 }
 
 .docflow-toolbar-button.is-active {
@@ -217,7 +222,7 @@
   display: block;
 }
 
-.docflow-heading-option {
+.docflow-heading-control .docflow-heading-menu button.docflow-heading-option {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -225,23 +230,23 @@
   width: 100%;
   min-height: 30px;
   padding: 5px 9px;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--docflow-text);
   cursor: pointer;
   text-align: left;
   font-family: inherit;
 }
 
-.docflow-heading-option:hover {
-  background: transparent !important;
+.docflow-heading-control .docflow-heading-menu button.docflow-heading-option:hover {
+  background: transparent;
   color: var(--docflow-accent);
 }
 
-.docflow-heading-option.is-selected {
-  background: transparent !important;
+.docflow-heading-control .docflow-heading-menu button.docflow-heading-option.is-selected {
+  background: transparent;
   color: var(--docflow-accent);
 }
 
@@ -339,7 +344,6 @@
   flex: 0 0 30px;
   width: 30px;
   height: 30px;
-  border-radius: 7px 0 0 7px !important;
 }
 
 .docflow-color-main:hover,
@@ -350,19 +354,19 @@
 }
 
 /* 段落样式 / 字体颜色 / 高亮：默认透明底，对齐字号框的素净风格。
-   Obsidian 主题给 button 加了实心灰底，普通 transparent 盖不住，需 !important。 */
-.docflow-heading-trigger,
-.docflow-color-main,
-.docflow-color-toggle {
-  background-color: transparent !important;
+   用父级作用域 + button 提升优先级，覆盖 Obsidian 主题对 button 的默认灰底（提高选择器优先级代替强制声明）。 */
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control button.docflow-heading-trigger,
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-control button.docflow-color-main,
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-control button.docflow-color-toggle {
+  background-color: transparent;
 }
-.docflow-heading-trigger:hover,
-.docflow-heading-control.is-open .docflow-heading-trigger,
-.docflow-color-main:hover,
-.docflow-color-toggle:hover,
-.docflow-color-control.is-open .docflow-color-main,
-.docflow-color-control.is-open .docflow-color-toggle {
-  background-color: var(--docflow-hover) !important;
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control button.docflow-heading-trigger:hover,
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control.is-open button.docflow-heading-trigger,
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-control button.docflow-color-main:hover,
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-control button.docflow-color-toggle:hover,
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-control.is-open button.docflow-color-main,
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-control.is-open button.docflow-color-toggle {
+  background-color: var(--docflow-hover);
 }
 
 .docflow-color-toggle {
@@ -686,7 +690,8 @@
 }
 
 @media print {
-  .docflow-toolbar {
-    display: none !important;
+  .docflow-toolbar.docflow-toolbar,
+  .docflow-floating-toolbar.docflow-floating-toolbar {
+    display: none;
   }
 }

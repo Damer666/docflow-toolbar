@@ -151,7 +151,7 @@ export class EditorToolbar {
   mount(): boolean {
     if (this.root || !this.view.contentEl.querySelector(".cm-editor")) return false;
 
-    const root = document.createElement("div");
+    const root = createDiv();
     root.className = "docflow-toolbar";
     root.setAttribute("role", "toolbar");
     root.setAttribute("aria-label", "DocFlow 文档编辑工具栏");
@@ -235,20 +235,22 @@ export class EditorToolbar {
     const menu = this.advancedMenu?.querySelector<HTMLElement>(".docflow-more-menu");
     if (!menu) return;
 
-    const row = document.createElement("div");
+    const row = createDiv();
     row.className = "docflow-overflow-row";
     menu.insertBefore(row, menu.firstChild);
     this.overflowRow = row;
 
     // 只有顶栏的直接子 button 参与折叠；撤销/重做、summary、select、div 始终常驻。
     const keepCommands = new Set(["undo", "redo"]);
-    const candidates = Array.from(root.children).filter(
-      (el): el is HTMLButtonElement =>
-        el instanceof HTMLButtonElement && !keepCommands.has(el.dataset.command ?? ""),
-    );
+    const candidates: HTMLButtonElement[] = [];
+    for (const el of Array.from(root.children)) {
+      if (el.tagName !== "BUTTON") continue;
+      const button = el as HTMLButtonElement;
+      if (!keepCommands.has(button.dataset.command ?? "")) candidates.push(button);
+    }
     this.overflowOrder = candidates;
     candidates.forEach((el) => {
-      const anchor = document.createComment("docflow-overflow-slot");
+      const anchor = activeDocument.createComment("docflow-overflow-slot");
       el.parentNode?.insertBefore(anchor, el);
       this.overflowAnchors.set(el, anchor);
     });
@@ -265,7 +267,7 @@ export class EditorToolbar {
       this.overflowObserver.observe(root);
     }
     // 启动瞬间布局可能未就绪，延后一帧再测一次，避免误折叠。
-    requestAnimationFrame(() => this.reflowOverflow());
+    window.requestAnimationFrame(() => this.reflowOverflow());
     this.reflowOverflow();
   }
 
@@ -348,10 +350,10 @@ export class EditorToolbar {
 
   private buildStyleGroup(root: HTMLElement): void {
     this.addGroup(root);
-    const control = document.createElement("div");
+    const control = createDiv();
     control.className = "docflow-heading-control";
 
-    const trigger = document.createElement("button");
+    const trigger = createEl("button");
     trigger.type = "button";
     trigger.className = "docflow-heading-trigger";
     trigger.setAttribute("aria-label", "段落样式");
@@ -359,16 +361,16 @@ export class EditorToolbar {
     trigger.setAttribute("aria-expanded", "false");
     trigger.addEventListener("mousedown", (event) => event.preventDefault());
 
-    const currentLabel = document.createElement("span");
+    const currentLabel = createSpan();
     currentLabel.className = "docflow-heading-current";
     currentLabel.textContent = "正文";
-    const arrow = document.createElement("span");
+    const arrow = createSpan();
     arrow.className = "docflow-dropdown-arrow";
     arrow.setAttribute("aria-hidden", "true");
     setIcon(arrow, "chevron-down");
     trigger.append(currentLabel, arrow);
 
-    const menu = document.createElement("div");
+    const menu = createDiv();
     menu.className = "docflow-heading-menu";
     menu.setAttribute("role", "listbox");
     menu.setAttribute("aria-label", "段落样式");
@@ -383,7 +385,7 @@ export class EditorToolbar {
       [6, "标题 6"],
     ];
     options.forEach(([value, label]) => {
-      const item = document.createElement("button");
+      const item = createEl("button");
       item.type = "button";
       item.className = "docflow-heading-option";
       item.dataset.level = String(value);
@@ -391,12 +393,12 @@ export class EditorToolbar {
       item.setAttribute("aria-selected", "false");
       item.addEventListener("mousedown", (event) => event.preventDefault());
 
-      const preview = document.createElement("span");
+      const preview = createSpan();
       preview.className = `docflow-heading-preview docflow-heading-preview-${value}`;
       preview.textContent = label;
       item.appendChild(preview);
 
-      const check = document.createElement("span");
+      const check = createSpan();
       check.className = "docflow-heading-check";
       check.setAttribute("aria-hidden", "true");
       setIcon(check, "check");
@@ -420,8 +422,8 @@ export class EditorToolbar {
     const onPointerDown = (event: PointerEvent) => {
       if (!control.contains(event.target as Node)) setOpen(false);
     };
-    document.addEventListener("pointerdown", onPointerDown);
-    this.cleanup.push(() => document.removeEventListener("pointerdown", onPointerDown));
+    activeDocument.addEventListener("pointerdown", onPointerDown);
+    this.cleanup.push(() => activeDocument.removeEventListener("pointerdown", onPointerDown));
 
     control.append(trigger, menu);
     root.appendChild(control);
@@ -481,7 +483,7 @@ export class EditorToolbar {
         .some((item) => item.dataset.size === value);
       if (!exists) {
         const numeric = Number(value);
-        const item = document.createElement("button");
+        const item = createEl("button");
         item.type = "button";
         item.className = "docflow-heading-option";
         item.dataset.size = value;
@@ -490,12 +492,12 @@ export class EditorToolbar {
         item.setAttribute("aria-selected", "false");
         item.addEventListener("mousedown", (event) => event.preventDefault());
 
-        const preview = document.createElement("span");
+        const preview = createSpan();
         preview.className = "docflow-size-preview";
         preview.textContent = value;
         item.appendChild(preview);
 
-        const check = document.createElement("span");
+        const check = createSpan();
         check.className = "docflow-heading-check";
         check.setAttribute("aria-hidden", "true");
         setIcon(check, "check");
@@ -524,7 +526,7 @@ export class EditorToolbar {
   }
 
   private buildFloatingToolbar(): void {
-    const root = document.createElement("div");
+    const root = createDiv();
     root.className = "docflow-floating-toolbar";
     root.setAttribute("role", "toolbar");
     root.setAttribute("aria-label", "选中文字格式");
@@ -583,7 +585,7 @@ export class EditorToolbar {
       action: () => this.withEditor((editor) => clearFormatting(editor)),
     });
 
-    document.body.appendChild(root);
+    activeDocument.body.appendChild(root);
   }
 
   private updateFloatingToolbar(): void {
@@ -649,10 +651,10 @@ export class EditorToolbar {
    * 与段落样式、颜色下拉放在一起会明显不协调）。
    */
   private makeFontSizeControl(): HTMLDivElement {
-    const control = document.createElement("div");
+    const control = createDiv();
     control.className = "docflow-heading-control docflow-size-control";
 
-    const trigger = document.createElement("button");
+    const trigger = createEl("button");
     trigger.type = "button";
     trigger.className = "docflow-heading-trigger";
     trigger.setAttribute("aria-label", "字号");
@@ -660,16 +662,16 @@ export class EditorToolbar {
     trigger.setAttribute("aria-expanded", "false");
     trigger.addEventListener("mousedown", (event) => event.preventDefault());
 
-    const currentLabel = document.createElement("span");
+    const currentLabel = createSpan();
     currentLabel.className = "docflow-heading-current";
     currentLabel.textContent = "字号";
-    const arrow = document.createElement("span");
+    const arrow = createSpan();
     arrow.className = "docflow-dropdown-arrow";
     arrow.setAttribute("aria-hidden", "true");
     setIcon(arrow, "chevron-down");
     trigger.append(currentLabel, arrow);
 
-    const menu = document.createElement("div");
+    const menu = createDiv();
     menu.className = "docflow-heading-menu docflow-size-menu";
     menu.setAttribute("role", "listbox");
     menu.setAttribute("aria-label", "字号");
@@ -680,7 +682,7 @@ export class EditorToolbar {
     };
 
     const appendOption = (value: string, label: string, dynamic = false): void => {
-      const item = document.createElement("button");
+      const item = createEl("button");
       item.type = "button";
       item.className = "docflow-heading-option";
       item.dataset.size = value;
@@ -689,12 +691,12 @@ export class EditorToolbar {
       item.setAttribute("aria-selected", "false");
       item.addEventListener("mousedown", (event) => event.preventDefault());
 
-      const preview = document.createElement("span");
+      const preview = createSpan();
       preview.className = "docflow-size-preview";
       preview.textContent = label;
       item.appendChild(preview);
 
-      const check = document.createElement("span");
+      const check = createSpan();
       check.className = "docflow-heading-check";
       check.setAttribute("aria-hidden", "true");
       setIcon(check, "check");
@@ -717,8 +719,8 @@ export class EditorToolbar {
     const onPointerDown = (event: PointerEvent) => {
       if (!control.contains(event.target as Node)) setOpen(false);
     };
-    document.addEventListener("pointerdown", onPointerDown);
-    this.cleanup.push(() => document.removeEventListener("pointerdown", onPointerDown));
+    activeDocument.addEventListener("pointerdown", onPointerDown);
+    this.cleanup.push(() => activeDocument.removeEventListener("pointerdown", onPointerDown));
 
     control.append(trigger, menu);
     this.fontSizeControl = control;
@@ -742,7 +744,7 @@ export class EditorToolbar {
 
   private buildHtmlStyleGroup(root: HTMLElement): void {
     this.addGroup(root);
-    const group = document.createElement("div");
+    const group = createDiv();
     group.className = "docflow-html-style-group";
     group.setAttribute("role", "group");
     group.setAttribute("aria-label", "HTML 增强格式");
@@ -754,7 +756,7 @@ export class EditorToolbar {
     }));
     group.appendChild(this.makeHighlightControl());
 
-    const clearButton = document.createElement("button");
+    const clearButton = createEl("button");
     clearButton.type = "button";
     clearButton.className = "docflow-toolbar-button";
     clearButton.dataset.command = "clear-html-style";
@@ -880,12 +882,12 @@ export class EditorToolbar {
     initialColor: string,
     onMainClick?: () => void,
   ): HTMLDivElement {
-    const details = document.createElement("div");
+    const details = createDiv();
     details.className = "docflow-color-control";
-    const split = document.createElement("div");
+    const split = createDiv();
     split.className = "docflow-color-split";
 
-    const mainButton = document.createElement("button");
+    const mainButton = createEl("button");
     mainButton.type = "button";
     mainButton.className = "docflow-toolbar-button docflow-color-main";
     mainButton.setAttribute("aria-label", onMainClick ? `${label}：应用当前颜色` : label);
@@ -893,39 +895,39 @@ export class EditorToolbar {
     else mainButton.setAttribute("aria-expanded", "false");
     mainButton.addEventListener("mousedown", (event) => event.preventDefault());
 
-    const glyphEl = document.createElement("span");
+    const glyphEl = createSpan();
     glyphEl.className = glyph === "text-color" ? "docflow-color-glyph docflow-text-color-glyph" : "docflow-color-glyph";
     glyphEl.setAttribute("aria-hidden", "true");
     if (glyph === "text-color") {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      const svg = createSvg("svg");
       svg.setAttribute("viewBox", "0 0 24 24");
       svg.setAttribute("fill", "none");
       svg.setAttribute("stroke", "currentColor");
       svg.setAttribute("stroke-width", "2");
       svg.setAttribute("stroke-linecap", "round");
       svg.setAttribute("stroke-linejoin", "round");
-      const outline = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      const outline = createSvg("path");
       outline.setAttribute("d", "M4 20 12 4l8 16");
-      const crossbar = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      const crossbar = createSvg("path");
       crossbar.setAttribute("d", "M7.5 14h9");
       svg.append(outline, crossbar);
       glyphEl.appendChild(svg);
     } else {
-      setIcon(glyphEl, glyph as Parameters<typeof setIcon>[1]);
+      setIcon(glyphEl, glyph);
     }
     mainButton.appendChild(glyphEl);
-    const preview = document.createElement("span");
+    const preview = createSpan();
     preview.className = "docflow-color-preview";
     preview.style.backgroundColor = initialColor;
     mainButton.appendChild(preview);
 
-    const toggleButton = document.createElement("button");
+    const toggleButton = createEl("button");
     toggleButton.type = "button";
     toggleButton.className = "docflow-color-toggle";
     toggleButton.setAttribute("aria-label", `展开${label}`);
     toggleButton.setAttribute("aria-expanded", "false");
     toggleButton.addEventListener("mousedown", (event) => event.preventDefault());
-    const arrow = document.createElement("span");
+    const arrow = createSpan();
     arrow.className = "docflow-dropdown-arrow docflow-color-arrow";
     arrow.setAttribute("aria-hidden", "true");
     setIcon(arrow, "chevron-down");
@@ -953,14 +955,14 @@ export class EditorToolbar {
 
     split.append(mainButton, toggleButton);
     details.appendChild(split);
-    const palette = document.createElement("div");
+    const palette = createDiv();
     palette.className = "docflow-color-palette";
     details.appendChild(palette);
     const onPointerDown = (event: PointerEvent) => {
       if (!details.contains(event.target as Node)) setOpen(false);
     };
-    document.addEventListener("pointerdown", onPointerDown);
-    this.cleanup.push(() => document.removeEventListener("pointerdown", onPointerDown));
+    activeDocument.addEventListener("pointerdown", onPointerDown);
+    this.cleanup.push(() => activeDocument.removeEventListener("pointerdown", onPointerDown));
     return details;
   }
 
@@ -972,7 +974,7 @@ export class EditorToolbar {
     onReset: () => void,
   ): void {
     const addSwatch = (grid: HTMLElement, color: string, name: string) => {
-      const swatch = document.createElement("button");
+      const swatch = createEl("button");
       swatch.type = "button";
       swatch.className = "docflow-color-swatch";
       swatch.style.backgroundColor = color;
@@ -988,35 +990,35 @@ export class EditorToolbar {
 
     const recentColors = RECENT_COLORS.get(label) ?? [];
     if (recentColors.length > 0) {
-      const recentSection = document.createElement("div");
+      const recentSection = createDiv();
       recentSection.className = "docflow-color-section docflow-recent-colors";
-      const recentTitle = document.createElement("div");
+      const recentTitle = createDiv();
       recentTitle.className = "docflow-color-section-title";
       recentTitle.textContent = "最近使用";
       recentSection.appendChild(recentTitle);
-      const recentGrid = document.createElement("div");
+      const recentGrid = createDiv();
       recentGrid.className = "docflow-color-grid";
       recentColors.forEach((color) => addSwatch(recentGrid, color, color));
       recentSection.appendChild(recentGrid);
       palette.appendChild(recentSection);
     }
 
-    const section = document.createElement("div");
+    const section = createDiv();
     section.className = "docflow-color-section";
-    const title = document.createElement("div");
+    const title = createDiv();
     title.className = "docflow-color-section-title";
     title.textContent = label;
     section.appendChild(title);
-    const grid = document.createElement("div");
+    const grid = createDiv();
     grid.className = "docflow-color-grid";
     presets.forEach(([color, name]) => addSwatch(grid, color, name));
     section.appendChild(grid);
-    const customLabel = document.createElement("label");
+    const customLabel = createEl("label");
     customLabel.className = "docflow-custom-color";
-    const customText = document.createElement("span");
+    const customText = createSpan();
     customText.textContent = "自定义";
     customLabel.appendChild(customText);
-    const input = document.createElement("input");
+    const input = createEl("input");
     input.type = "color";
     input.value = presets[0]?.[0] ?? "#ffff00";
     input.className = "docflow-color-input";
@@ -1028,7 +1030,7 @@ export class EditorToolbar {
     customLabel.appendChild(input);
     section.appendChild(customLabel);
 
-    const resetButton = document.createElement("button");
+    const resetButton = createEl("button");
     resetButton.type = "button";
     resetButton.className = "docflow-color-reset";
     resetButton.textContent = "恢复默认";
@@ -1200,19 +1202,19 @@ export class EditorToolbar {
       action: () => this.withEditor((editor) => clearFormatting(editor)),
     });
 
-    const details = document.createElement("details");
+    const details = createEl("details");
     details.className = "docflow-more";
-    const summary = document.createElement("summary");
+    const summary = createEl("summary");
     summary.className = "docflow-toolbar-button";
     summary.setAttribute("aria-label", "更多格式");
-    setIcon(summary, "more-horizontal" as Parameters<typeof setIcon>[1]);
-    const arrow = document.createElement("span");
+    setIcon(summary, "more-horizontal");
+    const arrow = createSpan();
     arrow.className = "docflow-dropdown-arrow";
     setIcon(arrow, "chevron-down");
     summary.appendChild(arrow);
     details.appendChild(summary);
 
-    const menu = document.createElement("div");
+    const menu = createDiv();
     menu.className = "docflow-more-menu";
     menu.appendChild(this.makeMenuButton("code-block", "square-code", "代码块", () => this.withEditor(toggleCodeBlock)));
     menu.appendChild(this.makeMenuButton("callout", "quote", "提示框", () => this.withEditor(insertCallout)));
@@ -1233,25 +1235,25 @@ export class EditorToolbar {
     const onPointerDown = (event: PointerEvent) => {
       if (!details.contains(event.target as Node)) details.open = false;
     };
-    document.addEventListener("pointerdown", onPointerDown);
-    this.cleanup.push(() => document.removeEventListener("pointerdown", onPointerDown));
+    activeDocument.addEventListener("pointerdown", onPointerDown);
+    this.cleanup.push(() => activeDocument.removeEventListener("pointerdown", onPointerDown));
   }
 
   private addGroup(root: HTMLElement): void {
-    const separator = document.createElement("span");
+    const separator = createSpan();
     separator.className = "docflow-separator";
     separator.setAttribute("aria-hidden", "true");
     root.appendChild(separator);
   }
 
   private addButton(root: HTMLElement, spec: ButtonSpec): void {
-    const button = document.createElement("button");
+    const button = createEl("button");
     button.type = "button";
     button.className = "docflow-toolbar-button";
     button.dataset.command = spec.id;
     button.setAttribute("aria-label", spec.label);
     button.setAttribute("aria-pressed", "false");
-    setIcon(button, spec.icon as Parameters<typeof setIcon>[1]);
+    setIcon(button, spec.icon);
     button.addEventListener("mousedown", (event) => event.preventDefault());
     button.addEventListener("click", () => {
       spec.action();
@@ -1268,13 +1270,13 @@ export class EditorToolbar {
     label: string,
     action: () => void,
   ): HTMLButtonElement {
-    const button = document.createElement("button");
+    const button = createEl("button");
     button.type = "button";
     button.className = "docflow-menu-button";
     button.dataset.command = id;
     button.setAttribute("aria-label", label);
-    setIcon(button, icon as Parameters<typeof setIcon>[1]);
-    const text = document.createElement("span");
+    setIcon(button, icon);
+    const text = createSpan();
     text.textContent = label;
     button.appendChild(text);
     button.addEventListener("mousedown", (event) => event.preventDefault());
@@ -1317,7 +1319,7 @@ export class EditorToolbar {
 
   private bindEditorEvents(): void {
     const scheduleUpdate = () => {
-      const activeElement = document.activeElement;
+      const activeElement = activeDocument.activeElement;
       if (
         (activeElement && this.root?.contains(activeElement)) ||
         (activeElement && this.floatingRoot?.contains(activeElement))
@@ -1330,8 +1332,8 @@ export class EditorToolbar {
       this.cleanup.push(() => this.view.contentEl.removeEventListener(eventName, scheduleUpdate));
     });
 
-    document.addEventListener("selectionchange", scheduleUpdate);
-    this.cleanup.push(() => document.removeEventListener("selectionchange", scheduleUpdate));
+    activeDocument.addEventListener("selectionchange", scheduleUpdate);
+    this.cleanup.push(() => activeDocument.removeEventListener("selectionchange", scheduleUpdate));
 
     const cancelFormatPainter = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || !this.copiedFormat) return;
@@ -1339,8 +1341,8 @@ export class EditorToolbar {
       this.update();
       new Notice("已取消格式刷");
     };
-    document.addEventListener("keydown", cancelFormatPainter);
-    this.cleanup.push(() => document.removeEventListener("keydown", cancelFormatPainter));
+    activeDocument.addEventListener("keydown", cancelFormatPainter);
+    this.cleanup.push(() => activeDocument.removeEventListener("keydown", cancelFormatPainter));
 
     const repositionFloatingToolbar = () => this.positionFloatingToolbar();
     window.addEventListener("scroll", repositionFloatingToolbar, true);

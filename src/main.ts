@@ -1,4 +1,4 @@
-import { App, MarkdownView, Plugin, PluginSettingTab, Setting } from "obsidian";
+import { App, MarkdownView, Plugin, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
 import { EditorToolbar, type DocToolbarSettings } from "./toolbar";
 
 const DEFAULT_SETTINGS: DocToolbarSettings = {
@@ -100,6 +100,9 @@ export default class DocToolbarPlugin extends Plugin {
   }
 }
 
+const SETTING_NOTE =
+  "参考腾讯文档的紧凑编辑体验。默认使用 Obsidian 原生 Markdown；开启 HTML 增强格式后，可使用字号、字体颜色及合并的高亮/背景色，内容会写入 <span style=\"...\"> 或 <mark>。这类样式离开 Obsidian 后可能无法显示。";
+
 class DocToolbarSettingTab extends PluginSettingTab {
   constructor(
     app: App,
@@ -108,13 +111,75 @@ class DocToolbarSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
+  getControlValue(key: string): unknown {
+    return this.plugin.settings[key as keyof DocToolbarSettings];
+  }
+
+  async setControlValue(key: string, value: unknown): Promise<void> {
+    const settings = this.plugin.settings as unknown as Record<string, unknown>;
+    settings[key] = value;
+    await this.plugin.saveSettings();
+  }
+
+  /** Obsidian 1.13+ 声明式设置（支持全局设置搜索）。 */
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    return [
+      {
+        type: "group",
+        heading: "基础设置",
+        items: [
+          {
+            name: "图标大小",
+            desc: "调整工具栏按钮图标的尺寸。",
+            control: { type: "slider", key: "iconSize", min: 14, max: 24, step: 1, defaultValue: DEFAULT_SETTINGS.iconSize },
+          },
+          {
+            name: "紧凑模式",
+            desc: "缩小按钮间距，让更多按钮在一行内显示。",
+            control: { type: "toggle", key: "compact", defaultValue: DEFAULT_SETTINGS.compact },
+          },
+          {
+            name: "顶部吸顶",
+            desc: "滚动笔记时让工具栏停留在编辑区顶部。",
+            control: { type: "toggle", key: "sticky", defaultValue: DEFAULT_SETTINGS.sticky },
+          },
+          {
+            name: "HTML 增强格式",
+            desc: "显示字号、60 色字体色板、合并的高亮/背景色和移除 HTML 样式按钮；均支持自定义颜色。默认关闭；开启后部分内容写入 HTML，离开 Obsidian 可能失效。",
+            control: { type: "toggle", key: "htmlEnhanced", defaultValue: DEFAULT_SETTINGS.htmlEnhanced },
+          },
+          {
+            name: "选中文字浮动工具栏",
+            desc: "选中文字后，在选区附近显示加粗、斜体、下划线、删除线、高亮、行内代码、字体颜色和链接。",
+            control: { type: "toggle", key: "selectionToolbar", defaultValue: DEFAULT_SETTINGS.selectionToolbar },
+          },
+          {
+            name: "显示更多格式",
+            desc: "显示代码块、提示框、分割线、列表缩进、上标/下标、日期时间和移除链接入口。",
+            control: { type: "toggle", key: "showAdvanced", defaultValue: DEFAULT_SETTINGS.showAdvanced },
+          },
+          {
+            name: "重新挂载工具栏",
+            desc: "如果切换视图后工具栏没有出现，可点击这里重新挂载。",
+            render: (setting) => {
+              setting.addButton((button) =>
+                button.setButtonText("重新挂载").onClick(() => this.plugin.refreshToolbar()),
+              );
+            },
+          },
+        ],
+      },
+    ];
+  }
+
+  /** Obsidian 1.13 之前的回退渲染；1.13+ 使用 getSettingDefinitions()。 */
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
 
-    containerEl.createEl("h2", { text: "DocFlow Toolbar" });
+    new Setting(containerEl).setName("基础设置").setHeading();
     containerEl.createEl("p", {
-      text: "参考腾讯文档的紧凑编辑体验。默认使用 Obsidian 原生 Markdown；开启 HTML 增强格式后，可使用字号、字体颜色及合并的高亮/背景色，内容会写入 <span style=\"...\"> 或 <mark>。这类样式离开 Obsidian 后可能无法显示。", 
+      text: SETTING_NOTE,
       cls: "docflow-setting-note",
     });
 
@@ -125,7 +190,6 @@ class DocToolbarSettingTab extends PluginSettingTab {
         slider
           .setLimits(14, 24, 1)
           .setValue(this.plugin.settings.iconSize)
-          .setDynamicTooltip()
           .onChange(async (value) => {
             this.plugin.settings.iconSize = value;
             await this.plugin.saveSettings();
