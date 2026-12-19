@@ -1,75 +1,75 @@
 # DocFlow Toolbar
 
-为 Obsidian 提供轻量、顺手的文档编辑工具栏。常用格式操作集中在固定工具栏中，选中文字后还会出现浮动工具栏，减少鼠标和键盘之间的切换。
+A lightweight, handy editing toolbar for Obsidian. Common formatting actions are gathered in a fixed toolbar, and a floating toolbar appears when you select text — reducing the back-and-forth between mouse and keyboard.
 
-## 功能
+## Features
 
-### 基础格式
+### Basic formatting
 
-- 撤销与重做
-- 正文与 1–6 级标题
-- 加粗、斜体、下划线、删除线
-- 高亮与行内代码
-- 无序列表、有序列表、待办事项与引用
-- 链接、双链、附件与表格
-- 代码块、提示框与分割线
-- 上标与下标
-- 脚注：自动编号并在文末生成对应定义
-- 注释（`%%...%%`）：可切换显示/隐藏
-- 插入当前日期与时间
-- 移除链接并保留显示文字
+- Undo and Redo
+- Paragraph and Headings 1–6
+- Bold, Italic, Underline, Strikethrough
+- Highlight and Inline code
+- Bulleted list, Numbered list, To-do and Blockquote
+- Link, Wikilink, Attachment and Table
+- Code block, Callout and Horizontal rule
+- Superscript and Subscript
+- Footnote: automatically numbers and appends the matching definition at the end of the note
+- Comment (`%%...%%`): toggle show/hide
+- Insert current date and time
+- Remove link while keeping its display text
 
-### HTML 增强格式
+### Enhanced HTML formatting
 
-在插件设置中开启 **HTML 增强格式** 后，可以使用：
+Enable **Enhanced HTML formatting** in the plugin settings to use:
 
-- 字号（下拉与段落样式、字体颜色同款样式；随光标同步显示当前字号，光标在正文或标题上时显示该段落的参考字号，选「默认」可清除）
-- 字体颜色，内置 60 色色板与自定义颜色；顶栏与悬浮气泡的色条联动，任一处选色另一处同步
-- 高亮与背景颜色，内置常用色板与自定义颜色；顶栏与悬浮气泡的色条同样联动
-- 最近使用颜色与恢复默认颜色
+- Font size (same dropdown style as Paragraph style and Font color; shows the current size following the cursor, and the reference size of the body text or heading under the cursor; choose "Default" to clear)
+- Font color with 60 built-in swatches and custom colors; the color bar is synchronized between the top toolbar and the floating toolbar in both directions
+- Highlight / background color with common swatches and custom colors, also synchronized between both toolbars
+- Recently used colors and reset to default
 
-HTML 增强格式使用 Obsidian 支持的 `<span style="...">` 和原生 HTML 行内标签。离开 Obsidian 后，部分 Markdown 编辑器可能无法完整显示这些样式。
+Enhanced HTML formatting uses `<span style="...">` and native inline HTML tags supported by Obsidian. Outside Obsidian, some Markdown editors may not render these styles fully.
 
-跨行或多段选区会自动按行拆分样式，每行单独生效；标题、引用和列表前缀不会被包进样式标签。
+Selections spanning multiple lines or paragraphs are split per line so each line is styled independently; heading, blockquote and list prefixes are never wrapped inside style tags.
 
-### 格式刷
+### Format Painter
 
-1. 选中带有格式的文字，点击 **格式刷**。
-2. 选中目标文字，再次点击 **格式刷**。
-3. 按 `Esc` 可取消格式刷。
+1. Select text with the formatting you want to copy, then click **Format Painter**.
+2. Select the target text, then click **Format Painter** again.
+3. Press `Esc` to cancel.
 
-格式刷支持复制加粗、斜体、删除线、高亮、行内代码、下划线、上下标、字体颜色、字号、背景色，以及标题、列表、待办和引用等段落格式。
+Format Painter copies bold, italic, strikethrough, highlight, inline code, underline, superscript/subscript, font color, font size and background color, as well as paragraph formats such as headings, lists, to-dos and blockquotes.
 
-### 选中文字浮动工具栏
+### Floating toolbar for selected text
 
-选中文字后，浮动工具栏会自动出现在选区上方；空间不足时移动到选区下方。支持加粗、斜体、下划线、字体颜色、高亮 / 背景颜色、插入链接、插入双链、格式刷和清除格式。
+After you select text, a floating toolbar appears above the selection, and moves below it when space is tight. It supports bold, italic, underline, font color, highlight / background color, insert link, insert wikilink, format painter and clear formatting.
 
-可在插件设置中关闭 **选中文字浮动工具栏**。
+You can turn off the **Floating toolbar for selected text** in the plugin settings.
 
-## 安装
+## Installation
 
-### 通过社区插件目录安装
+### From the Community plugins directory
 
-插件审核通过后，可在 Obsidian 的 **设置 → 第三方插件 → 浏览** 中搜索 `DocFlow Toolbar` 并安装。
+Once the plugin is approved in the directory, search for `DocFlow Toolbar` in **Settings → Community plugins → Browse** and install it.
 
-### 手动安装
+### Manual installation
 
-1. 从最新 [Release](https://github.com/Damer666/docflow-toolbar/releases) 下载 `main.js`、`manifest.json` 和 `styles.css`。
-2. 将三个文件放入 `.obsidian/plugins/docflow-toolbar/`。
-3. 重新加载 Obsidian。
-4. 在 **设置 → 第三方插件** 中启用 **DocFlow Toolbar**。
+1. Download `main.js`, `manifest.json` and `styles.css` from the latest [Release](https://github.com/Damer666/docflow-toolbar/releases).
+2. Put the three files into `.obsidian/plugins/docflow-toolbar/`.
+3. Reload Obsidian.
+4. Enable **DocFlow Toolbar** in **Settings → Community plugins**.
 
-## 设置
+## Settings
 
-- **HTML 增强格式**：启用字号、字体颜色和背景色。
-- **选中文字浮动工具栏**：选中文字时显示快捷格式工具。
-- **显示更多格式**：显示代码块、提示框、分割线、列表缩进、上下标、日期时间、脚注、注释和移除链接等入口。
-- **图标大小**：调整工具栏图标尺寸。
-- **紧凑模式**：缩小按钮和间距。
-- **工具栏吸顶**：滚动文档时将工具栏固定在顶部。
-- **跟随当前格式更新**：根据光标位置同步按钮状态。
+- **Enhanced HTML formatting**: enable font size, font color and background color.
+- **Floating toolbar for selected text**: show quick formatting tools when text is selected.
+- **Show more formatting**: show entries such as code block, callout, horizontal rule, list indentation, superscript/subscript, date & time, footnote, comment and remove link.
+- **Icon size**: adjust toolbar icon size.
+- **Compact mode**: reduce button size and spacing.
+- **Sticky toolbar**: keep the toolbar pinned at the top while scrolling the document.
+- **Follow current formatting**: synchronize button states with the cursor position.
 
-## 开发
+## Development
 
 ```bash
 npm install
@@ -77,16 +77,59 @@ npm run typecheck
 npm run build
 ```
 
-构建产物输出到 `dist/`：
+Build output goes to `dist/`:
 
 - `main.js`
 - `styles.css`
 - `manifest.json`
 
-## 隐私
+## Privacy
 
-DocFlow Toolbar 不收集、不上传、不分析任何笔记内容。所有格式操作均在本地完成。
+DocFlow Toolbar does not collect, upload or analyze any note content. All formatting operations are performed locally.
 
-## 许可证
+## License
+
+[MIT](./LICENSE)
+
+---
+
+## 中文说明
+
+为 Obsidian 提供轻量、顺手的文档编辑工具栏。常用格式操作集中在固定工具栏中，选中文字后还会出现浮动工具栏，减少鼠标和键盘之间的切换。
+
+### 功能
+
+**基础格式**：撤销与重做；正文与 1–6 级标题；加粗、斜体、下划线、删除线；高亮与行内代码；无序列表、有序列表、待办事项与引用；链接、双链、附件与表格；代码块、提示框与分割线；上标与下标；脚注（自动编号并在文末生成对应定义）；注释（`%%...%%`，可切换显示/隐藏）；插入当前日期与时间；移除链接并保留显示文字。
+
+**HTML 增强格式**（需在插件设置中开启）：字号（下拉样式与段落样式、字体颜色一致，随光标同步显示当前字号，选「默认」可清除）；字体颜色（内置 60 色色板与自定义颜色，顶栏与悬浮气泡的色条双向联动）；高亮与背景颜色（常用色板与自定义颜色，同样双向联动）；最近使用颜色与恢复默认颜色。使用 Obsidian 支持的 `<span style="...">` 和原生 HTML 行内标签，离开 Obsidian 后部分 Markdown 编辑器可能无法完整显示。跨行或多段选区会自动按行拆分样式，标题、引用和列表前缀不会被包进样式标签。
+
+**格式刷**：选中带格式的文字 → 点击格式刷 → 选中目标文字 → 再次点击格式刷；按 `Esc` 取消。支持加粗、斜体、删除线、高亮、行内代码、下划线、上下标、字体颜色、字号、背景色，以及标题、列表、待办和引用等段落格式。
+
+**选中文字浮动工具栏**：选中文字后出现在选区上方，空间不足时移到下方；支持加粗、斜体、下划线、字体颜色、高亮/背景颜色、插入链接、插入双链、格式刷和清除格式。可在设置中关闭。
+
+### 安装
+
+- 社区插件目录：在 **设置 → 第三方插件 → 浏览** 中搜索 `DocFlow Toolbar` 并安装。
+- 手动安装：从最新 [Release](https://github.com/Damer666/docflow-toolbar/releases) 下载 `main.js`、`manifest.json`、`styles.css`，放入 `.obsidian/plugins/docflow-toolbar/`，重新加载 Obsidian 后在第三方插件中启用。
+
+### 设置
+
+HTML 增强格式、选中文字浮动工具栏、显示更多格式、图标大小、紧凑模式、工具栏吸顶、跟随当前格式更新。
+
+### 开发
+
+```bash
+npm install
+npm run typecheck
+npm run build
+```
+
+构建产物输出到 `dist/`：`main.js`、`styles.css`、`manifest.json`。
+
+### 隐私
+
+DocFlow Toolbar 不收集、不上传、不分析任何笔记内容，所有格式操作均在本地完成。
+
+### 许可证
 
 [MIT](./LICENSE)
