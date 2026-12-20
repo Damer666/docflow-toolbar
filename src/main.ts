@@ -3,7 +3,7 @@ import { getStrings } from "./i18n";
 import { EditorToolbar, type DocToolbarSettings } from "./toolbar";
 
 const DEFAULT_SETTINGS: DocToolbarSettings = {
-  iconSize: 15,
+  iconSize: 16,
   compact: false,
   sticky: true,
   showAdvanced: true,

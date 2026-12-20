@@ -62,7 +62,7 @@ The toolbar, menus, notices and settings page follow Obsidian's interface langua
 
 ### Appearance
 
-The toolbar uses a compact pill-style look: a white rounded card with soft shadow, rounded gray chips for dropdowns, a solid black active pill and violet accent in light themes; in dark themes it switches to a near-black card with a dark-gray active pill. Dropdown menus, color palettes and the floating selection toolbar share the same style, and clear-formatting buttons use a red icon. All of it follows Obsidian's light / dark theme automatically.
+The toolbar uses a compact pill-style look: a rounded card with soft shadow, rounded gray chips for dropdowns, a solid accent-colored active pill, and red icons for clear-formatting buttons. Every color comes from Obsidian's theme variables (`--background-secondary`, `--background-modifier-border`, `--text-normal`, `--interactive-accent`, `--color-red`, theme shadows, …), so switching between light and dark themes, changing **Settings → Appearance → Accent color**, or using a third-party community theme updates the toolbar, dropdown menus, color palettes, "More" menu and the floating selection toolbar automatically.
 
 ## Installation
 
@@ -129,7 +129,7 @@ DocFlow Toolbar does not collect, upload or analyze any note content. All format
 
 **界面语言**：工具栏、菜单、提示和设置页会自动跟随 Obsidian 的界面语言：Obsidian 使用中文时显示中文，其余语言显示英文。
 
-**外观主题**：工具栏采用轻量胶囊风格——浅色主题下为白色圆角卡片配柔和阴影，下拉为圆角灰筹码，选中态是黑底白图标的实心胶囊，紫色强调、清理类按钮用红色图标；深色主题下切换为近黑底色与暗灰选中态。顶栏、浮动工具栏、菜单与色板沿用同一套风格，并随 Obsidian 浅色 / 深色主题自动切换。
+**外观主题**：工具栏采用紧凑的胶囊风格——圆角卡片配柔和阴影，下拉为圆角灰筹码，选中态是实心强调色胶囊，清理类按钮用红色图标。所有颜色都取自 Obsidian 的主题变量（`--background-secondary`、`--background-modifier-border`、`--text-normal`、`--interactive-accent`、`--color-red`、主题阴影等），因此切换浅色 / 深色主题、修改「设置 → 外观 → 强调色」或使用第三方社区主题时，顶栏、下拉菜单、色板、「更多」菜单与浮动工具栏都会自动跟随。
 
 ### 安装
 
