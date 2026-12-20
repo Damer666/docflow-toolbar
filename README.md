@@ -2,6 +2,16 @@
 
 A lightweight, handy editing toolbar for Obsidian. Common formatting actions are gathered in a fixed toolbar, and a floating toolbar appears when you select text — reducing the back-and-forth between mouse and keyboard.
 
+## Preview
+
+![DocFlow Toolbar above a formatted note in Obsidian](./images/docflow-toolbar-main.png)
+
+![Font color palette with 60 built-in colors and custom colors](./images/docflow-toolbar-colors.png)
+
+![Floating toolbar displayed after selecting text](./images/docflow-toolbar-floating.png)
+
+![DocFlow Toolbar plugin settings](./images/docflow-toolbar-settings.png)
+
 ## Features
 
 ### Basic formatting
