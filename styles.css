@@ -15,6 +15,8 @@
   --docflow-muted: var(--text-muted);
   --docflow-chip: color-mix(in srgb, var(--background-modifier-hover) 65%, var(--background-secondary));
   --docflow-chip-hover: color-mix(in srgb, var(--background-modifier-hover) 90%, var(--background-secondary));
+  --docflow-chip-border: color-mix(in srgb, var(--text-normal) 12%, transparent);
+  --docflow-chip-border-hover: color-mix(in srgb, var(--text-normal) 20%, transparent);
   --docflow-hover: var(--background-modifier-hover);
   --docflow-active-bg: var(--interactive-accent);
   --docflow-active-text: var(--text-on-accent);
@@ -113,19 +115,20 @@
   border: 0;
   border-radius: 8px;
   background: var(--docflow-chip);
+  box-shadow: inset 0 0 0 1px var(--docflow-chip-border);
   color: var(--docflow-text);
   cursor: pointer;
   flex: 0 0 auto;
-  transition: background-color 130ms ease, color 130ms ease;
+  transition: background-color 130ms ease, color 130ms ease, box-shadow 130ms ease;
 }
 
 /* Obsidian 的 button:not(.clickable-icon) 默认样式（灰底白字）特异性高于单类选择器，
-   用父级作用域 + button 提升优先级，让图标按钮使用主题化的圆角底框（代替 !important）。 */
+   用父级作用域 + button 提升优先级，让图标按钮使用主题化的圆角底框 + 1px 细边框（代替 !important）。 */
 :is(.docflow-toolbar, .docflow-floating-toolbar) button.docflow-toolbar-button,
 :is(.docflow-toolbar, .docflow-floating-toolbar) summary.docflow-toolbar-button {
   background-color: var(--docflow-chip);
+  box-shadow: inset 0 0 0 1px var(--docflow-chip-border);
   color: var(--docflow-text);
-  box-shadow: none;
   font-size: inherit;
   line-height: normal;
 }
@@ -135,14 +138,16 @@
 :is(.docflow-toolbar, .docflow-floating-toolbar) summary.docflow-toolbar-button:hover,
 :is(.docflow-toolbar, .docflow-floating-toolbar) summary.docflow-toolbar-button:active {
   background-color: var(--docflow-chip-hover);
+  box-shadow: inset 0 0 0 1px var(--docflow-chip-border-hover);
   color: var(--docflow-text);
 }
 
-/* 激活态：实心强调色胶囊（跟随主题强调色），文字用主题 on-accent 色 */
+/* 激活态：实心强调色胶囊（跟随主题强调色），文字用主题 on-accent 色，去掉细边框 */
 :is(.docflow-toolbar, .docflow-floating-toolbar) button.docflow-toolbar-button.is-active,
 :is(.docflow-toolbar, .docflow-floating-toolbar) button.docflow-toolbar-button.is-active:hover {
   color: var(--docflow-active-text);
   background-color: var(--docflow-active-bg);
+  box-shadow: none;
 }
 
 /* 清理类按钮用红色图标 */
@@ -245,23 +250,25 @@
   border: 0;
   border-radius: 8px;
   background: var(--docflow-chip);
+  box-shadow: inset 0 0 0 1px var(--docflow-chip-border);
   color: var(--docflow-text);
   cursor: pointer;
   font-size: 13px;
   font-weight: 500;
   font-family: inherit;
-  transition: background-color 130ms ease;
+  transition: background-color 130ms ease, box-shadow 130ms ease;
 }
 
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control button.docflow-heading-trigger {
   background-color: var(--docflow-chip);
+  box-shadow: inset 0 0 0 1px var(--docflow-chip-border);
   color: var(--docflow-text);
-  box-shadow: none;
 }
 
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control button.docflow-heading-trigger:hover,
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control.is-open button.docflow-heading-trigger {
   background-color: var(--docflow-chip-hover);
+  box-shadow: inset 0 0 0 1px var(--docflow-chip-border-hover);
   color: var(--docflow-text);
 }
 
@@ -404,14 +411,16 @@
   padding: 0;
   border-radius: 8px;
   background: var(--docflow-chip);
+  box-shadow: inset 0 0 0 1px var(--docflow-chip-border);
   flex: 0 0 auto;
   overflow: hidden;
-  transition: background-color 130ms ease;
+  transition: background-color 130ms ease, box-shadow 130ms ease;
 }
 
 .docflow-color-split:hover,
 .docflow-color-control.is-open .docflow-color-split {
   background: var(--docflow-chip-hover);
+  box-shadow: inset 0 0 0 1px var(--docflow-chip-border-hover);
 }
 
 .docflow-color-main {
@@ -653,6 +662,7 @@
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-more[open] > summary.docflow-toolbar-button:hover {
   color: var(--docflow-active-text);
   background-color: var(--docflow-active-bg);
+  box-shadow: none;
 }
 
 .docflow-more-menu {
