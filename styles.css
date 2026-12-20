@@ -12,6 +12,17 @@
   --docflow-muted: #9096a1;
 }
 
+/* 深色主题：跟随 Obsidian 深色底色，避免浅色工具栏贴在暗色编辑器上 */
+.theme-dark .docflow-editor {
+  --docflow-accent: #8ea2ff;
+  --docflow-border: #383838;
+  --docflow-surface: #262626;
+  --docflow-hover: rgba(255, 255, 255, 0.08);
+  --docflow-active: rgba(142, 162, 255, 0.2);
+  --docflow-text: #d0d0d0;
+  --docflow-muted: #8c8c8c;
+}
+
 /* ── 常驻顶栏：单行横向 ───────────────────────────── */
 .docflow-toolbar {
   position: sticky;
@@ -62,6 +73,26 @@
   color: var(--docflow-text);
   font-family: var(--font-interface, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   user-select: none;
+}
+
+.theme-dark .docflow-floating-toolbar {
+  --docflow-accent: #8ea2ff;
+  --docflow-border: rgba(255, 255, 255, 0.1);
+  --docflow-surface: rgba(38, 38, 38, 0.95);
+  --docflow-hover: rgba(255, 255, 255, 0.08);
+  --docflow-text: #d0d0d0;
+  --docflow-muted: #8c8c8c;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+.theme-dark .docflow-toolbar {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.theme-dark .docflow-heading-menu,
+.theme-dark .docflow-color-palette,
+.theme-dark .docflow-more-menu {
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
 .docflow-floating-toolbar.docflow-floating-toolbar[hidden] {
@@ -116,12 +147,23 @@
   transition: background-color 130ms ease, color 130ms ease;
 }
 
-.docflow-toolbar-button:hover {
-  background: var(--docflow-hover);
+/* Obsidian 的 button:not(.clickable-icon) 默认样式（深色下灰底白字）特异性高于单类选择器，
+   用父级作用域 + button 提升优先级，保证图标按钮透明底、跟随工具栏配色（代替 !important）。 */
+:is(.docflow-toolbar, .docflow-floating-toolbar) button.docflow-toolbar-button,
+:is(.docflow-toolbar, .docflow-floating-toolbar) summary.docflow-toolbar-button {
+  background-color: transparent;
+  color: var(--docflow-text);
+  box-shadow: none;
+  font-size: inherit;
+  line-height: normal;
 }
 
-.docflow-toolbar-button:active {
-  background: var(--docflow-hover);
+:is(.docflow-toolbar, .docflow-floating-toolbar) button.docflow-toolbar-button:hover,
+:is(.docflow-toolbar, .docflow-floating-toolbar) button.docflow-toolbar-button:active,
+:is(.docflow-toolbar, .docflow-floating-toolbar) summary.docflow-toolbar-button:hover,
+:is(.docflow-toolbar, .docflow-floating-toolbar) summary.docflow-toolbar-button:active {
+  background-color: var(--docflow-hover);
+  color: var(--docflow-text);
 }
 
 .docflow-toolbar-button:focus-visible,
@@ -142,9 +184,10 @@
   display: none;
 }
 
-.docflow-toolbar-button.is-active {
+:is(.docflow-toolbar, .docflow-floating-toolbar) button.docflow-toolbar-button.is-active,
+:is(.docflow-toolbar, .docflow-floating-toolbar) button.docflow-toolbar-button.is-active:hover {
   color: var(--docflow-accent);
-  background: var(--docflow-active);
+  background-color: var(--docflow-active);
 }
 
 /* 线性细图标：不改 stroke/fill，只调线宽，避免图标消失 */
@@ -359,6 +402,13 @@
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-control button.docflow-color-main,
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-control button.docflow-color-toggle {
   background-color: transparent;
+  box-shadow: none;
+}
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control button.docflow-heading-trigger {
+  color: var(--docflow-text);
+}
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-control button.docflow-color-toggle {
+  color: var(--docflow-muted);
 }
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control button.docflow-heading-trigger:hover,
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control.is-open button.docflow-heading-trigger,
@@ -367,6 +417,11 @@
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-control.is-open button.docflow-color-main,
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-control.is-open button.docflow-color-toggle {
   background-color: var(--docflow-hover);
+  color: var(--docflow-text);
+}
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-control button.docflow-color-toggle:hover,
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-control.is-open button.docflow-color-toggle {
+  color: var(--docflow-accent);
 }
 
 .docflow-color-toggle {
@@ -545,6 +600,38 @@
   background: var(--docflow-hover);
 }
 
+/* 色板与菜单里的原生 button 同样会被 Obsidian 默认按钮样式覆盖，逐项提权复位 */
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-palette button.docflow-color-swatch,
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-palette button.docflow-color-reset,
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-more-menu button.docflow-menu-button {
+  box-shadow: none;
+  font-size: inherit;
+  line-height: normal;
+}
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-palette button.docflow-color-swatch {
+  padding: 0;
+  border: 1px solid var(--docflow-border);
+  border-radius: 6px;
+}
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-palette button.docflow-color-reset {
+  background-color: transparent;
+  color: var(--docflow-muted);
+}
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-palette button.docflow-color-reset:hover {
+  border-color: var(--docflow-accent);
+  color: var(--docflow-accent);
+  background-color: var(--docflow-hover);
+}
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-more-menu button.docflow-menu-button {
+  background-color: transparent;
+  color: var(--docflow-text);
+  font-size: 13px;
+}
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-more-menu button.docflow-menu-button:hover {
+  background-color: var(--docflow-hover);
+  color: var(--docflow-text);
+}
+
 /* ── 更多菜单（同时承载溢出折叠的工具按钮） ─────── */
 .docflow-more {
   position: relative;
@@ -563,6 +650,12 @@
 .docflow-more[open] > summary {
   color: var(--docflow-accent);
   background: var(--docflow-active);
+}
+
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-more[open] > summary.docflow-toolbar-button,
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-more[open] > summary.docflow-toolbar-button:hover {
+  color: var(--docflow-accent);
+  background-color: var(--docflow-active);
 }
 
 .docflow-more-menu {

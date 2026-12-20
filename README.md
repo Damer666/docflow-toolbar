@@ -60,6 +60,10 @@ You can turn off the **Floating toolbar for selected text** in the plugin settin
 
 The toolbar, menus, notices and settings page follow Obsidian's interface language automatically: Chinese when Obsidian is set to a Chinese language, English otherwise.
 
+### Appearance
+
+The toolbar, floating toolbar, color palettes and menus follow Obsidian's light and dark themes automatically.
+
 ## Installation
 
 Requires Obsidian 1.8.7 or later.
@@ -124,6 +128,8 @@ DocFlow Toolbar does not collect, upload or analyze any note content. All format
 **选中文字浮动工具栏**：选中文字后出现在选区上方，空间不足时移到下方；支持加粗、斜体、下划线、字体颜色、高亮/背景颜色、插入链接、插入双链、格式刷和清除格式。可在设置中关闭。
 
 **界面语言**：工具栏、菜单、提示和设置页会自动跟随 Obsidian 的界面语言：Obsidian 使用中文时显示中文，其余语言显示英文。
+
+**外观主题**：工具栏、浮动工具栏、色板和菜单会自动适配 Obsidian 的浅色与深色主题。
 
 ### 安装
 
