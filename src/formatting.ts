@@ -299,8 +299,8 @@ export function isLinePrefixActive(editor: Editor, rule: PrefixRule): boolean {
   return true;
 }
 
-export function toggleCodeBlock(editor: Editor): void {
-  const selection = editor.getSelection() || "代码";
+export function toggleCodeBlock(editor: Editor, placeholder = "代码"): void {
+  const selection = editor.getSelection() || placeholder;
   const trimmed = selection.trim();
 
   if (trimmed.startsWith("```") && trimmed.endsWith("```") && trimmed.length >= 6) {
@@ -347,13 +347,17 @@ export function toggleCodeBlock(editor: Editor): void {
   replaceAndSelect(editor, replacement, 4, 4 + selection.length);
 }
 
-export function insertCallout(editor: Editor): void {
-  const selection = editor.getSelection() || "在这里输入内容";
+export function insertCallout(
+  editor: Editor,
+  placeholder = "在这里输入内容",
+  title = "提示",
+): void {
+  const selection = editor.getSelection() || placeholder;
   const content = selection
     .split("\n")
     .map((line) => `> ${line}`)
     .join("\n");
-  const replacement = `> [!note] 提示\n${content}`;
+  const replacement = `> [!note] ${title}\n${content}`;
   replaceAndSelect(editor, replacement, replacement.indexOf("\n") + 2, replacement.length);
 }
 
@@ -1114,7 +1118,7 @@ function toggleHtmlInlineTag(editor: Editor, tag: string, openTag: string, close
  * outside, producing `<span style="color:..."><strong>text</strong></span>`.
  * Plain Markdown selections keep the usual `**` behaviour.
  */
-export function toggleBold(editor: Editor): void {
+export function toggleBold(editor: Editor, placeholder = "加粗文本"): void {
   const selection = editor.getSelection();
   const { from, to } = selectedRange(editor);
 
@@ -1175,7 +1179,7 @@ export function toggleBold(editor: Editor): void {
   }
 
   // Plain Markdown text -> keep the original behaviour.
-  toggleInlineFormat(editor, "**", "加粗文本");
+  toggleInlineFormat(editor, "**", placeholder);
 }
 
 export function clearHtmlTextStyle(editor: Editor): void {

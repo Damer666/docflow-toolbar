@@ -56,7 +56,13 @@ After you select text, a floating toolbar appears above the selection, and moves
 
 You can turn off the **Floating toolbar for selected text** in the plugin settings.
 
+### Interface language
+
+The toolbar, menus, notices and settings page follow Obsidian's interface language automatically: Chinese when Obsidian is set to a Chinese language, English otherwise.
+
 ## Installation
+
+Requires Obsidian 1.8.7 or later.
 
 ### From the Community plugins directory
 
@@ -117,7 +123,11 @@ DocFlow Toolbar does not collect, upload or analyze any note content. All format
 
 **选中文字浮动工具栏**：选中文字后出现在选区上方，空间不足时移到下方；支持加粗、斜体、下划线、字体颜色、高亮/背景颜色、插入链接、插入双链、格式刷和清除格式。可在设置中关闭。
 
+**界面语言**：工具栏、菜单、提示和设置页会自动跟随 Obsidian 的界面语言：Obsidian 使用中文时显示中文，其余语言显示英文。
+
 ### 安装
+
+需要 Obsidian 1.8.7 或更高版本。
 
 - 社区插件目录：在 **设置 → 第三方插件 → 浏览** 中搜索 `DocFlow Toolbar` 并安装。
 - 手动安装：从最新 [Release](https://github.com/Damer666/docflow-toolbar/releases) 下载 `main.js`、`manifest.json`、`styles.css`，放入 `.obsidian/plugins/docflow-toolbar/`，重新加载 Obsidian 后在第三方插件中启用。

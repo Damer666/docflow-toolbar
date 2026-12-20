@@ -1,4 +1,5 @@
 import { App, MarkdownView, Plugin, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
+import { getStrings } from "./i18n";
 import { EditorToolbar, type DocToolbarSettings } from "./toolbar";
 
 const DEFAULT_SETTINGS: DocToolbarSettings = {
@@ -100,9 +101,6 @@ export default class DocToolbarPlugin extends Plugin {
   }
 }
 
-const SETTING_NOTE =
-  "参考腾讯文档的紧凑编辑体验。默认使用 Obsidian 原生 Markdown；开启 HTML 增强格式后，可使用字号、字体颜色及合并的高亮/背景色，内容会写入 <span style=\"...\"> 或 <mark>。这类样式离开 Obsidian 后可能无法显示。";
-
 class DocToolbarSettingTab extends PluginSettingTab {
   constructor(
     app: App,
@@ -123,47 +121,48 @@ class DocToolbarSettingTab extends PluginSettingTab {
 
   /** Obsidian 1.13+ 声明式设置（支持全局设置搜索）。 */
   getSettingDefinitions(): SettingDefinitionItem[] {
+    const t = getStrings();
     return [
       {
         type: "group",
-        heading: "基础设置",
+        heading: t.settingsHeading,
         items: [
           {
-            name: "图标大小",
-            desc: "调整工具栏按钮图标的尺寸。",
+            name: t.iconSizeName,
+            desc: t.iconSizeDesc,
             control: { type: "slider", key: "iconSize", min: 14, max: 24, step: 1, defaultValue: DEFAULT_SETTINGS.iconSize },
           },
           {
-            name: "紧凑模式",
-            desc: "缩小按钮间距，让更多按钮在一行内显示。",
+            name: t.compactName,
+            desc: t.compactDesc,
             control: { type: "toggle", key: "compact", defaultValue: DEFAULT_SETTINGS.compact },
           },
           {
-            name: "顶部吸顶",
-            desc: "滚动笔记时让工具栏停留在编辑区顶部。",
+            name: t.stickyName,
+            desc: t.stickyDesc,
             control: { type: "toggle", key: "sticky", defaultValue: DEFAULT_SETTINGS.sticky },
           },
           {
-            name: "HTML 增强格式",
-            desc: "显示字号、60 色字体色板、合并的高亮/背景色和移除 HTML 样式按钮；均支持自定义颜色。默认关闭；开启后部分内容写入 HTML，离开 Obsidian 可能失效。",
+            name: t.htmlEnhancedName,
+            desc: t.htmlEnhancedDesc,
             control: { type: "toggle", key: "htmlEnhanced", defaultValue: DEFAULT_SETTINGS.htmlEnhanced },
           },
           {
-            name: "选中文字浮动工具栏",
-            desc: "选中文字后，在选区附近显示加粗、斜体、下划线、删除线、高亮、行内代码、字体颜色和链接。",
+            name: t.selectionToolbarName,
+            desc: t.selectionToolbarDesc,
             control: { type: "toggle", key: "selectionToolbar", defaultValue: DEFAULT_SETTINGS.selectionToolbar },
           },
           {
-            name: "显示更多格式",
-            desc: "显示代码块、提示框、分割线、列表缩进、上标/下标、日期时间和移除链接入口。",
+            name: t.showMoreName,
+            desc: t.showMoreDesc,
             control: { type: "toggle", key: "showAdvanced", defaultValue: DEFAULT_SETTINGS.showAdvanced },
           },
           {
-            name: "重新挂载工具栏",
-            desc: "如果切换视图后工具栏没有出现，可点击这里重新挂载。",
+            name: t.remountName,
+            desc: t.remountDesc,
             render: (setting) => {
               setting.addButton((button) =>
-                button.setButtonText("重新挂载").onClick(() => this.plugin.refreshToolbar()),
+                button.setButtonText(t.remountButton).onClick(() => this.plugin.refreshToolbar()),
               );
             },
           },
@@ -175,17 +174,18 @@ class DocToolbarSettingTab extends PluginSettingTab {
   /** Obsidian 1.13 之前的回退渲染；1.13+ 使用 getSettingDefinitions()。 */
   display(): void {
     const { containerEl } = this;
+    const t = getStrings();
     containerEl.empty();
 
-    new Setting(containerEl).setName("基础设置").setHeading();
+    new Setting(containerEl).setName(t.settingsHeading).setHeading();
     containerEl.createEl("p", {
-      text: SETTING_NOTE,
+      text: t.settingsNote,
       cls: "docflow-setting-note",
     });
 
     new Setting(containerEl)
-      .setName("图标大小")
-      .setDesc("调整工具栏按钮图标的尺寸。")
+      .setName(t.iconSizeName)
+      .setDesc(t.iconSizeDesc)
       .addSlider((slider) =>
         slider
           .setLimits(14, 24, 1)
@@ -197,8 +197,8 @@ class DocToolbarSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("紧凑模式")
-      .setDesc("缩小按钮间距，让更多按钮在一行内显示。")
+      .setName(t.compactName)
+      .setDesc(t.compactDesc)
       .addToggle((toggle) =>
         toggle
           .setValue(this.plugin.settings.compact)
@@ -209,8 +209,8 @@ class DocToolbarSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("顶部吸顶")
-      .setDesc("滚动笔记时让工具栏停留在编辑区顶部。")
+      .setName(t.stickyName)
+      .setDesc(t.stickyDesc)
       .addToggle((toggle) =>
         toggle
           .setValue(this.plugin.settings.sticky)
@@ -221,8 +221,8 @@ class DocToolbarSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("HTML 增强格式")
-      .setDesc("显示字号、60 色字体色板、合并的高亮/背景色和移除 HTML 样式按钮；均支持自定义颜色。默认关闭；开启后部分内容写入 HTML，离开 Obsidian 可能失效。")
+      .setName(t.htmlEnhancedName)
+      .setDesc(t.htmlEnhancedDesc)
       .addToggle((toggle) =>
         toggle
           .setValue(this.plugin.settings.htmlEnhanced)
@@ -233,8 +233,8 @@ class DocToolbarSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("选中文字浮动工具栏")
-      .setDesc("选中文字后，在选区附近显示加粗、斜体、下划线、删除线、高亮、行内代码、字体颜色和链接。")
+      .setName(t.selectionToolbarName)
+      .setDesc(t.selectionToolbarDesc)
       .addToggle((toggle) =>
         toggle
           .setValue(this.plugin.settings.selectionToolbar)
@@ -245,8 +245,8 @@ class DocToolbarSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("显示更多格式")
-      .setDesc("显示代码块、提示框、分割线、列表缩进、上标/下标、日期时间和移除链接入口。")
+      .setName(t.showMoreName)
+      .setDesc(t.showMoreDesc)
       .addToggle((toggle) =>
         toggle
           .setValue(this.plugin.settings.showAdvanced)
@@ -257,10 +257,10 @@ class DocToolbarSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("重新挂载工具栏")
-      .setDesc("如果切换视图后工具栏没有出现，可点击这里重新挂载。")
+      .setName(t.remountName)
+      .setDesc(t.remountDesc)
       .addButton((button) =>
-        button.setButtonText("重新挂载").onClick(() => this.plugin.refreshToolbar()),
+        button.setButtonText(t.remountButton).onClick(() => this.plugin.refreshToolbar()),
       );
   }
 }

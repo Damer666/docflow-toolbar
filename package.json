@@ -1,6 +1,6 @@
 {
   "name": "docflow-toolbar",
-  "version": "1.0.17",
+  "version": "1.0.18",
   "private": true,
   "description": "Tencent Docs-inspired Markdown toolbar for Obsidian",
   "scripts": {
