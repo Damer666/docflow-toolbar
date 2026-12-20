@@ -94,6 +94,29 @@ function hasSurroundingMarkers(editor: Editor, marker: string): boolean {
   );
 }
 
+const HTML_INLINE_FORMATS: Record<
+  string,
+  { tag: string; open: string; close: string; markdown: RegExp }
+> = {
+  "**": {
+    tag: "strong",
+    open: "<strong>",
+    close: "</strong>",
+    // 只有整段都包在 **…** / __…__ 里才算“整段已加粗”，局部加粗不能被当成整段已加粗去取消
+    markdown: /^(?:\*\*(?:(?!\*\*)[\s\S])*\*\*|__(?:(?!__)[\s\S])*__)$/,
+  },
+  "_": {
+    tag: "em",
+    open: "<em>",
+    close: "</em>",
+    markdown: /^(?:\*(?!\*)[^*\n]+\*|_(?![_\w])[^_\n]+_(?!\w))$/,
+  },
+  "~~": { tag: "del", open: "<del>", close: "</del>", markdown: /^~~(?:(?!~~)[\s\S])*~~$/ },
+  "==": { tag: "mark", open: "<mark>", close: "</mark>", markdown: /^==(?:(?!==)[\s\S])*==$/ },
+  "<u>": { tag: "u", open: "<u>", close: "</u>", markdown: /^<u>[\s\S]*<\/u>$/i },
+  "`": { tag: "code", open: "<code>", close: "</code>", markdown: /^`[^`\n]*`$/ },
+};
+
 export function toggleInlineFormat(
   editor: Editor,
   marker: string,
@@ -124,43 +147,40 @@ export function toggleInlineFormat(
     return;
   }
 
-  const htmlInlineFormats: Record<string, [tag: string, open: string, close: string]> = {
-    "_": ["em", "<em>", "</em>"],
-    "~~": ["del", "<del>", "</del>"],
-    "==": ["mark", "<mark>", "</mark>"],
-    "<u>": ["u", "<u>", "</u>"],
-    "`": ["code", "<code>", "</code>"],
-  };
-  const htmlInline = htmlInlineFormats[marker];
+  const htmlFormat = HTML_INLINE_FORMATS[marker];
   const range = selectedRange(editor);
-  if (htmlInline && range.from.line === range.to.line) {
-    if (toggleHtmlInlineTag(editor, htmlInline[0], htmlInline[1], htmlInline[2])) return;
+
+  // 选区连带整个 `<span ...>...</span>`（实时预览里选中带颜色/字号文字时常见）：
+  // 不能把 Markdown 标记包在 HTML 外面（不渲染），改用逐行 HTML 标签并放进 span 内层。
+  if (htmlFormat && selectionContainsCompleteSpan(selection)) {
+    toggleInlineTagAcrossLines(
+      editor,
+      range.from,
+      range.to,
+      htmlFormat.tag,
+      htmlFormat.open,
+      htmlFormat.close,
+      (segment) => htmlFormat.markdown.test(segment),
+    );
+    return;
+  }
+
+  if (htmlFormat && range.from.line === range.to.line) {
+    if (toggleHtmlInlineTag(editor, htmlFormat.tag, htmlFormat.open, htmlFormat.close)) return;
   }
 
   // 跨行选区用逐行 HTML 标签，避免 Markdown 标记跨段落失效。
-  if (selection.includes("\n")) {
-    const { from, to } = selectedRange(editor);
-    const htmlFormats: Record<string, [tag: string, open: string, close: string, markdown: RegExp]> = {
-      "**": ["strong", "<strong>", "</strong>", /(\*\*|__)[\s\S]*?\1/],
-      "_": ["em", "<em>", "</em>", /(^|[^_\w])_([^_\n]+)_(?!\w)|(^|[^*])\*([^*\n]+)\*(?!\*)/],
-      "~~": ["del", "<del>", "</del>", /~~[\s\S]*?~~/],
-      "==": ["mark", "<mark>", "</mark>", /==[\s\S]*?==/],
-      "<u>": ["u", "<u>", "</u>", /<u>[\s\S]*?<\/u>/i],
-      "`": ["code", "<code>", "</code>", /`[^`\n]*`/],
-    };
-    const htmlFormat = htmlFormats[marker];
-    if (htmlFormat) {
-      toggleInlineTagAcrossLines(
-        editor,
-        from,
-        to,
-        htmlFormat[0],
-        htmlFormat[1],
-        htmlFormat[2],
-        (segment) => htmlFormat[3].test(segment),
-      );
-      return;
-    }
+  if (selection.includes("\n") && htmlFormat) {
+    toggleInlineTagAcrossLines(
+      editor,
+      range.from,
+      range.to,
+      htmlFormat.tag,
+      htmlFormat.open,
+      htmlFormat.close,
+      (segment) => htmlFormat.markdown.test(segment),
+    );
+    return;
   }
 
   const replacement = `${marker}${selection}${marker}`;
@@ -478,6 +498,10 @@ export function toggleHtmlTag(editor: Editor, tag: "sup" | "sub", placeholder: s
       return;
     }
   }
+  if (selection && from.line === to.line && selectionContainsCompleteSpan(selection)) {
+    toggleInlineTagAcrossLines(editor, from, to, tag, open, close);
+    return;
+  }
   const inner = selection || placeholder;
   const replacement = `${open}${inner}${close}`;
   replaceAndSelect(editor, replacement, open.length, open.length + inner.length);
@@ -646,6 +670,45 @@ function findEnclosingHtmlSpan(line: string, from: number, to: number): HtmlSpan
     }
   }
   return best;
+}
+
+/** 扫描文本里最外层的完整 `<span ...>...</span>`（嵌套的只保留外层）。 */
+function findTopLevelSpans(text: string): HtmlSpanRange[] {
+  const tokens = /<span\b[^>]*>|<\/span\s*>/gi;
+  const stack: Array<{ openStart: number; openEnd: number }> = [];
+  const all: HtmlSpanRange[] = [];
+  let match: RegExpExecArray | null;
+  while ((match = tokens.exec(text))) {
+    if (/^<\/span/i.test(match[0])) {
+      const open = stack.pop();
+      if (!open) continue;
+      all.push({
+        openStart: open.openStart,
+        openEnd: open.openEnd,
+        closeStart: match.index,
+        closeEnd: match.index + match[0].length,
+      });
+    } else {
+      stack.push({ openStart: match.index, openEnd: match.index + match[0].length });
+    }
+  }
+  return all.filter(
+    (span) => !all.some((other) => other !== span && other.openStart < span.openStart && other.closeEnd > span.closeEnd),
+  );
+}
+
+/** 整个选区恰好就是一个完整的 `<span ...>...</span>` 时返回它。 */
+function getWholeSpanSelection(selection: string): HtmlSpanRange | null {
+  const spans = findTopLevelSpans(selection);
+  if (spans.length === 1 && spans[0].openStart === 0 && spans[0].closeEnd === selection.length) {
+    return spans[0];
+  }
+  return null;
+}
+
+/** 选区里是否包含完整的 span 标签（实时预览里选中带色文字时通常如此）。 */
+function selectionContainsCompleteSpan(selection: string): boolean {
+  return findTopLevelSpans(selection).length > 0;
 }
 
 function cssPropertyName(declaration: string): string {
@@ -825,21 +888,56 @@ function applyHtmlTextStyleAcrossLines(
   if (first && last) editor.setSelection(first, last);
 }
 
+/** 整段文字是否都被 `<tag>…</tag>` 覆盖（允许几个相邻标签拼满整段，如 <strong>a</strong><strong>b</strong>）。 */
+function isCoveredByInlineTag(text: string, tag: string): boolean {
+  const tokens = new RegExp(`<${tag}\\b[^>]*>|</${tag}\\s*>`, "gi");
+  let depth = 0;
+  let hasTag = false;
+  let outsideText = false;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = tokens.exec(text))) {
+    if (depth === 0 && text.slice(last, match.index).trim()) {
+      outsideText = true;
+      break;
+    }
+    if (/^<\//.test(match[0])) depth = Math.max(0, depth - 1);
+    else {
+      depth += 1;
+      hasTag = true;
+    }
+    last = match.index + match[0].length;
+  }
+  return !outsideText && hasTag && depth === 0 && !text.slice(last).trim();
+}
+
+/** 选中的片段是否整体已处于该 HTML 标签内（整段被 <tag> 包裹，或选区外紧邻一对开闭标签）。 */
 function segmentHasInlineTag(line: string, start: number, end: number, segment: string, tag: string): boolean {
-  if (new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?</${tag}\\s*>`, "i").test(segment)) return true;
+  // 1) 整段被 <tag>…</tag> 覆盖；或者整段是一个外层 span，span 内容被 <tag> 整体包裹
+  if (isCoveredByInlineTag(segment, tag)) return true;
+  const span = wrappingSpanBounds(segment);
+  if (span && isCoveredByInlineTag(segment.slice(span.openEnd, span.closeStart), tag)) return true;
+
+  // 2) 选区本身不含标签，但左右紧邻一对 <tag>…</tag>
   const { opens, closes } = collectHtmlTagTokens(line, tag);
   const open = opens.filter((token) => token.end <= start).pop();
   const close = closes.find((token) => token.start >= end);
-  return Boolean(open && close);
+  if (!open || !close) return false;
+  return (
+    !closes.some((token) => token.start > open.end && token.start < start) &&
+    !opens.some((token) => token.start > end && token.start < close.start)
+  );
 }
 
 function addInlineTagToSegment(segment: string, tag: string, openTag: string, closeTag: string): string {
-  const span = wrappingSpanBounds(segment);
+  // HTML 标签内不会解析 Markdown，先把片段里的 **加粗** / *斜体* 等转成 HTML 再套标签
+  const html = convertMarkdownFormattingToHtml(segment);
+  const span = wrappingSpanBounds(html);
   if (span) {
-    const inner = segment.slice(span.openEnd, span.closeStart);
-    return `${segment.slice(0, span.openEnd)}${openTag}${inner}${closeTag}${segment.slice(span.closeStart)}`;
+    const inner = html.slice(span.openEnd, span.closeStart);
+    return `${html.slice(0, span.openEnd)}${openTag}${inner}${closeTag}${html.slice(span.closeStart)}`;
   }
-  return `${openTag}${segment}${closeTag}`;
+  return `${openTag}${html}${closeTag}`;
 }
 
 /**
@@ -956,6 +1054,22 @@ export function applyHtmlTextStyle(editor: Editor, style: HtmlTextStyle): void {
   }
 
   const { from, to } = selectedRange(editor);
+  if (editor.getSelection() && from.line === to.line) {
+    // 选区恰好覆盖整个 `<span ...>...</span>`（实时预览里选中带色/字号文字）：更新这个 span 的样式，避免套娃
+    const wholeSpan = getWholeSpanSelection(editor.getSelection());
+    if (wholeSpan) {
+      const openingTag = editor.getLine(from.line).slice(from.ch, from.ch + wholeSpan.openEnd);
+      const inner = editor.getLine(from.line).slice(from.ch + wholeSpan.openEnd, from.ch + wholeSpan.closeStart);
+      const nextOpeningTag = applyDeclarationsToOpeningTag(openingTag, declarations);
+      editor.replaceRange(`${nextOpeningTag}${inner}</span>`, from, to);
+      editor.setSelection(
+        positionFromOffset(editor, from, nextOpeningTag.length),
+        positionFromOffset(editor, from, nextOpeningTag.length + inner.length),
+      );
+      return;
+    }
+  }
+
   if (editor.getSelection() && from.line !== to.line) {
     applyHtmlTextStyleAcrossLines(editor, from, to, declarations, openTag);
     return;
@@ -1166,6 +1280,21 @@ export function toggleBold(editor: Editor, placeholder = "加粗文本"): void {
       editor.setSelection(
         { line: from.line, ch: from.ch - openLength },
         { line: to.line, ch: to.ch - openLength },
+      );
+      return;
+    }
+
+    // 选区连带整个颜色/背景 span（选中带色文字时实时预览的常见选区）：
+    // 不能把 `**` 包在 span 外面（Obsidian 不解析 HTML 内的 Markdown），改用内层 <strong>。
+    if (selection && selectionContainsCompleteSpan(selection)) {
+      toggleInlineTagAcrossLines(
+        editor,
+        from,
+        to,
+        "strong",
+        "<strong>",
+        "</strong>",
+        (segment) => HTML_INLINE_FORMATS["**"].markdown.test(segment),
       );
       return;
     }

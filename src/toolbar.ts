@@ -834,7 +834,22 @@ export class EditorToolbar {
   private makeHighlightControl(): HTMLDivElement {
     const channel: ColorChannel = "highlighter";
     const initialColor = DEFAULT_COLOR_VALUE[channel];
-    const details = this.makeColorPopup(this.t.highlightBg, "highlighter", this.colorValues[channel]);
+    const applyColor = (color: string) => {
+      this.withEditor((editor) => {
+        if (color.toLowerCase() === initialColor) {
+          toggleInlineFormat(editor, "==", this.t.placeholderHighlight);
+        } else {
+          applyHtmlTextStyle(editor, { backgroundColor: color });
+        }
+      });
+    };
+    // 主按钮点击 = 应用当前高亮色（与字体颜色一致）；箭头展开色板。
+    const details = this.makeColorPopup(
+      this.t.highlightBg,
+      "highlighter",
+      this.colorValues[channel],
+      () => applyColor(this.colorValues[channel]),
+    );
     const palette = details.querySelector<HTMLElement>(".docflow-color-palette");
     const preview = details.querySelector<HTMLElement>(".docflow-color-preview");
     if (palette && preview) {
@@ -848,13 +863,7 @@ export class EditorToolbar {
           HIGHLIGHT_COLOR_PRESETS,
           (color) => {
             this.setColorChannel(channel, color);
-            this.withEditor((editor) => {
-              if (color.toLowerCase() === initialColor) {
-                toggleInlineFormat(editor, "==", this.t.placeholderHighlight);
-              } else {
-                applyHtmlTextStyle(editor, { backgroundColor: color });
-              }
-            });
+            applyColor(color);
             this.closeColorPopup(details);
           },
           () => {
