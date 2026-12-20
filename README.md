@@ -62,7 +62,7 @@ The toolbar, menus, notices and settings page follow Obsidian's interface langua
 
 ### Appearance
 
-The toolbar, floating toolbar, color palettes and menus follow Obsidian's light and dark themes automatically.
+The toolbar, floating toolbar, color palettes and menus take all their colors from Obsidian's theme variables (`--background-secondary`, `--background-modifier-border`, `--text-normal`, `--interactive-accent`, …). Switching between light and dark themes, changing **Settings → Appearance → Accent color**, or using a third-party community theme updates the toolbar automatically.
 
 ## Installation
 
@@ -129,7 +129,7 @@ DocFlow Toolbar does not collect, upload or analyze any note content. All format
 
 **界面语言**：工具栏、菜单、提示和设置页会自动跟随 Obsidian 的界面语言：Obsidian 使用中文时显示中文，其余语言显示英文。
 
-**外观主题**：工具栏、浮动工具栏、色板和菜单会自动适配 Obsidian 的浅色与深色主题。
+**外观主题**：工具栏、浮动工具栏、色板与菜单的颜色全部取自 Obsidian 的主题变量（`--background-secondary`、`--background-modifier-border`、`--text-normal`、`--interactive-accent` 等）：切换浅色/深色、在「设置 → 外观 → 强调色」修改强调色、或使用第三方社区主题时都会自动跟随变化。
 
 ### 安装
 
