@@ -1,5 +1,5 @@
 /* DocFlow Toolbar — 胶囊工具栏视觉（颜色全部跟随 Obsidian 主题变量）
-   视觉风格：圆角卡片 + 圆角筹码下拉 + 实心胶囊激活态 + 红色清理按钮
+   视觉风格：圆角卡片 + 每个图标独立圆角底框 + 圆角筹码下拉 + 实心胶囊激活态 + 红色清理按钮
    所有颜色取自 Obsidian 原生主题变量，浅色/深色/第三方主题/强调色自动适配，不使用 !important */
 
 /* ══════════════ 设计令牌（全部映射到 Obsidian 主题变量） ══════════════ */
@@ -33,7 +33,7 @@
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   margin: 8px 12px 8px;
   padding: 5px 6px;
   border: 1px solid var(--docflow-border);
@@ -112,7 +112,7 @@
   padding: 0;
   border: 0;
   border-radius: 8px;
-  background: transparent;
+  background: var(--docflow-chip);
   color: var(--docflow-text);
   cursor: pointer;
   flex: 0 0 auto;
@@ -120,10 +120,10 @@
 }
 
 /* Obsidian 的 button:not(.clickable-icon) 默认样式（灰底白字）特异性高于单类选择器，
-   用父级作用域 + button 提升优先级，保证图标按钮透明底、跟随工具栏配色（代替 !important）。 */
+   用父级作用域 + button 提升优先级，让图标按钮使用主题化的圆角底框（代替 !important）。 */
 :is(.docflow-toolbar, .docflow-floating-toolbar) button.docflow-toolbar-button,
 :is(.docflow-toolbar, .docflow-floating-toolbar) summary.docflow-toolbar-button {
-  background-color: transparent;
+  background-color: var(--docflow-chip);
   color: var(--docflow-text);
   box-shadow: none;
   font-size: inherit;
@@ -134,7 +134,7 @@
 :is(.docflow-toolbar, .docflow-floating-toolbar) button.docflow-toolbar-button:active,
 :is(.docflow-toolbar, .docflow-floating-toolbar) summary.docflow-toolbar-button:hover,
 :is(.docflow-toolbar, .docflow-floating-toolbar) summary.docflow-toolbar-button:active {
-  background-color: var(--docflow-hover);
+  background-color: var(--docflow-chip-hover);
   color: var(--docflow-text);
 }
 
@@ -357,7 +357,7 @@
 .docflow-html-style-group {
   display: inline-flex;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   flex: 0 0 auto;
 }
 
@@ -739,7 +739,7 @@
 
 /* ══════════════ 紧凑模式 ══════════════ */
 .docflow-compact {
-  gap: 0;
+  gap: 1px;
   margin-top: 6px;
   padding: 3px 4px;
 }
