@@ -4,7 +4,8 @@
 
 /* ══════════════ 设计令牌（全部映射到 Obsidian 主题变量） ══════════════ */
 .docflow-editor,
-.docflow-floating-toolbar {
+.docflow-floating-toolbar,
+.docflow-preview-toolbar {
   --docflow-icon-size: 16px;
   --docflow-accent: var(--interactive-accent);
   --docflow-danger: var(--color-red);
@@ -15,8 +16,12 @@
   --docflow-muted: var(--text-muted);
   --docflow-chip: color-mix(in srgb, var(--background-modifier-hover) 65%, var(--background-secondary));
   --docflow-chip-hover: color-mix(in srgb, var(--background-modifier-hover) 90%, var(--background-secondary));
+  --docflow-chip-soft: color-mix(in srgb, var(--background-modifier-hover) 42%, var(--background-secondary));
+  --docflow-chip-soft-hover: color-mix(in srgb, var(--background-modifier-hover) 70%, var(--background-secondary));
   --docflow-chip-border: color-mix(in srgb, var(--text-normal) 12%, transparent);
   --docflow-chip-border-hover: color-mix(in srgb, var(--text-normal) 20%, transparent);
+  --docflow-accent-soft: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary));
+  --docflow-accent-border: color-mix(in srgb, var(--interactive-accent) 55%, transparent);
   --docflow-hover: var(--background-modifier-hover);
   --docflow-active-bg: var(--interactive-accent);
   --docflow-active-text: var(--text-on-accent);
@@ -25,6 +30,11 @@
   --docflow-shadow-toolbar: var(--shadow-s);
   --docflow-shadow-floating: var(--shadow-l);
   --docflow-shadow-popup: var(--shadow-l);
+}
+
+/* 空工具栏（用户隐藏了全部按钮）不占位 */
+.docflow-toolbar[hidden] {
+  display: none;
 }
 
 /* ══════════════ 常驻顶栏 ══════════════ */
@@ -198,11 +208,11 @@
   pointer-events: none;
 }
 
-/* ══════════════ 分组留白 ══════════════ */
+/* ══════════════ 分组留白（去掉分隔线，仅靠留白分组；gap 2px×2 + 6px = 10px） ══════════════ */
 .docflow-separator {
-  width: 9px;
-  height: 1px;
-  margin: 0 1px;
+  width: 6px;
+  height: 16px;
+  margin: 0;
   background: transparent;
   flex: 0 0 auto;
 }
@@ -249,27 +259,42 @@
   padding: 0 8px;
   border: 0;
   border-radius: 8px;
-  background: var(--docflow-chip);
+  background: var(--docflow-chip-soft);
   box-shadow: inset 0 0 0 1px var(--docflow-chip-border);
   color: var(--docflow-text);
   cursor: pointer;
   font-size: 13px;
   font-weight: 500;
   font-family: inherit;
-  transition: background-color 130ms ease, box-shadow 130ms ease;
+  transition: background-color 130ms ease, box-shadow 130ms ease, color 130ms ease;
 }
 
+/* 文字筹码用更轻的底色，与图标底框拉开层次；打开时用强调色文字 + 细边，不整块变灰 */
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control button.docflow-heading-trigger {
-  background-color: var(--docflow-chip);
+  background-color: var(--docflow-chip-soft);
   box-shadow: inset 0 0 0 1px var(--docflow-chip-border);
   color: var(--docflow-text);
 }
 
-:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control button.docflow-heading-trigger:hover,
-:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control.is-open button.docflow-heading-trigger {
-  background-color: var(--docflow-chip-hover);
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control button.docflow-heading-trigger:hover {
+  background-color: var(--docflow-chip-soft-hover);
   box-shadow: inset 0 0 0 1px var(--docflow-chip-border-hover);
   color: var(--docflow-text);
+}
+
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control.is-open button.docflow-heading-trigger,
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control.is-open button.docflow-heading-trigger:hover {
+  background-color: var(--docflow-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--docflow-accent-border);
+  color: var(--docflow-accent);
+}
+
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control.is-open button.docflow-heading-trigger .docflow-dropdown-arrow {
+  color: var(--docflow-accent);
+}
+
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control.is-open button.docflow-heading-trigger .docflow-heading-current {
+  color: inherit;
 }
 
 .docflow-heading-current {
@@ -829,4 +854,429 @@
   .docflow-floating-toolbar.docflow-floating-toolbar {
     display: none;
   }
+}
+
+/* ══════════════ 浮动栏增强：小尖角 / 溢出「⋯」/ 测量态 / 空态 ══════════════ */
+.docflow-floating-toolbar.is-measuring {
+  max-width: none;
+}
+
+.docflow-floating-toolbar.is-empty {
+  display: none;
+}
+
+.docflow-floating-caret {
+  position: absolute;
+  left: var(--docflow-caret-x, 50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--docflow-surface);
+  pointer-events: none;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+/* 工具栏在选区上方：尖角贴下沿、朝下指；在选区下方：尖角贴上沿、朝上指 */
+.docflow-floating-toolbar[data-placement="above"] .docflow-floating-caret {
+  bottom: -6px;
+  border-right: 1px solid var(--docflow-border);
+  border-bottom: 1px solid var(--docflow-border);
+}
+
+.docflow-floating-toolbar[data-placement="below"] .docflow-floating-caret {
+  top: -6px;
+  border-left: 1px solid var(--docflow-border);
+  border-top: 1px solid var(--docflow-border);
+}
+
+.docflow-floating-more {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.docflow-floating-more[hidden] {
+  display: none;
+}
+
+.docflow-floating-more > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.docflow-floating-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.docflow-floating-more[open] > summary.docflow-toolbar-button,
+.docflow-floating-more[open] > summary.docflow-toolbar-button:hover {
+  color: var(--docflow-active-text);
+  background-color: var(--docflow-active-bg);
+  box-shadow: none;
+}
+
+.docflow-floating-more-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 100;
+  flex-wrap: wrap;
+  gap: 2px;
+  width: max-content;
+  max-width: min(232px, calc(100vw - 24px));
+  padding: 5px;
+  border: 1px solid var(--docflow-border);
+  border-radius: 12px;
+  background: var(--docflow-popup-surface);
+  box-shadow: var(--docflow-shadow-popup);
+}
+
+.docflow-floating-more[open] > .docflow-floating-more-menu {
+  display: flex;
+}
+
+.docflow-floating-toolbar[data-placement="below"] .docflow-floating-more-menu {
+  top: auto;
+  bottom: calc(100% + 10px);
+}
+
+/* ══════════════ 颜色控件：光标跟随态 / 色板当前色 / 自定义入口 ══════════════ */
+.docflow-color-control.is-derived .docflow-color-split {
+  box-shadow: inset 0 0 0 1px var(--docflow-accent-border);
+}
+
+.docflow-color-control.is-derived .docflow-color-preview {
+  opacity: 0.8;
+}
+
+.docflow-color-swatch.is-current,
+.docflow-color-swatch.is-current:hover {
+  outline: 2px solid var(--docflow-accent);
+  outline-offset: 1px;
+}
+
+.docflow-custom-color {
+  gap: 7px;
+  justify-content: flex-start;
+  padding: 8px 6px 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.docflow-custom-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--docflow-accent) 14%, transparent);
+  color: var(--docflow-accent);
+  transition: background-color 120ms ease;
+}
+
+.docflow-custom-plus::before {
+  content: "+";
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  transform: translateY(-1px);
+}
+
+.docflow-custom-color:hover .docflow-custom-plus {
+  background: color-mix(in srgb, var(--docflow-accent) 26%, transparent);
+}
+
+.docflow-custom-color .docflow-color-input {
+  margin-left: auto;
+}
+
+/* ══════════════ 格式刷连续模式（双击锁定） ══════════════ */
+:is(.docflow-toolbar, .docflow-floating-toolbar) button.docflow-toolbar-button.is-locked,
+:is(.docflow-toolbar, .docflow-floating-toolbar) button.docflow-toolbar-button.is-locked:hover {
+  color: var(--docflow-active-text);
+  background-color: var(--docflow-active-bg);
+  box-shadow: 0 0 0 2px var(--docflow-surface), 0 0 0 4px var(--docflow-accent-border);
+}
+
+/* ══════════════ 设置页：实时预览 ══════════════ */
+.setting-item.docflow-setting-stack {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  row-gap: 8px;
+}
+
+.docflow-setting-stack > .setting-item-info {
+  flex: 1 1 220px;
+}
+
+.docflow-setting-stack > .setting-item-control {
+  flex: 0 0 auto;
+}
+
+.docflow-preview-host,
+.docflow-buttonlist {
+  flex: 1 0 100%;
+  width: 100%;
+}
+
+.docflow-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 2px 0;
+}
+
+.docflow-preview .docflow-toolbar,
+.docflow-preview .docflow-floating-toolbar {
+  position: static;
+  top: auto;
+  left: auto;
+  margin: 0;
+  width: auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+  box-shadow: var(--docflow-shadow-toolbar);
+  pointer-events: none;
+  transform: none;
+}
+
+.docflow-preview .docflow-preview-button,
+.docflow-preview .docflow-preview-chip,
+.docflow-preview .docflow-color-control {
+  pointer-events: none;
+}
+
+.docflow-preview .docflow-preview-button {
+  cursor: default;
+}
+
+.docflow-preview .docflow-preview-glyph-text {
+  color: var(--docflow-danger);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.docflow-preview .docflow-preview-more {
+  width: auto;
+  min-width: 30px;
+  padding: 0 4px;
+  gap: 1px;
+}
+
+.docflow-preview-empty {
+  padding: 0 8px;
+  color: var(--docflow-muted);
+  font-size: 12px;
+  line-height: 30px;
+}
+
+/* ══════════════ 设置页：按钮显隐与排序列表 ══════════════ */
+.docflow-buttonlist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 520px;
+}
+
+.docflow-buttonlist-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 2px 6px 2px 2px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--background-secondary);
+  cursor: grab;
+  transition: background-color 110ms ease;
+}
+
+.docflow-buttonlist-row:hover {
+  background: var(--background-modifier-hover);
+}
+
+.docflow-buttonlist-row.is-dragging {
+  opacity: 0.45;
+}
+
+.docflow-buttonlist-row.is-drop-before {
+  box-shadow: 0 -2px 0 0 var(--interactive-accent);
+}
+
+.docflow-buttonlist-row.is-drop-after {
+  box-shadow: 0 2px 0 0 var(--interactive-accent);
+}
+
+.docflow-buttonlist-grip {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-faint);
+  cursor: grab;
+}
+
+.docflow-buttonlist-grip svg {
+  width: 14px;
+  height: 14px;
+}
+
+.docflow-buttonlist-check {
+  margin: 0;
+}
+
+.docflow-buttonlist-label {
+  flex: 1 1 auto;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.docflow-buttonlist-tag {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+  color: var(--interactive-accent);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 16px;
+}
+
+.docflow-buttonlist-actions {
+  display: inline-flex;
+  gap: 1px;
+  flex: 0 0 auto;
+}
+
+.docflow-buttonlist-move {
+  padding: 2px;
+}
+
+.docflow-buttonlist-move svg {
+  width: 14px;
+  height: 14px;
+}
+
+.docflow-buttonlist-move:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* ══════════════ 触屏：按钮放大到 36px 便于点按 ══════════════ */
+@media (pointer: coarse) {
+  .docflow-toolbar .docflow-toolbar-button,
+  .docflow-floating-toolbar .docflow-toolbar-button,
+  .docflow-toolbar .docflow-color-main,
+  .docflow-floating-toolbar .docflow-color-main {
+    width: 36px;
+    height: 36px;
+  }
+
+  .docflow-toolbar .docflow-color-main,
+  .docflow-floating-toolbar .docflow-color-main {
+    flex-basis: 36px;
+  }
+
+  .docflow-toolbar .docflow-color-toggle,
+  .docflow-floating-toolbar .docflow-color-toggle {
+    flex-basis: 18px;
+    width: 18px;
+    height: 36px;
+  }
+
+  .docflow-toolbar .docflow-heading-trigger {
+    height: 36px;
+  }
+
+  .docflow-toolbar .docflow-more > .docflow-toolbar-button {
+    width: 36px;
+    min-width: 36px;
+  }
+
+  .docflow-toolbar.docflow-compact .docflow-toolbar-button,
+  .docflow-toolbar.docflow-compact .docflow-color-main,
+  .docflow-toolbar.docflow-compact .docflow-heading-trigger {
+    height: 36px;
+  }
+
+  .docflow-toolbar.docflow-compact .docflow-toolbar-button,
+  .docflow-toolbar.docflow-compact .docflow-more > .docflow-toolbar-button {
+    width: 36px;
+    min-width: 36px;
+  }
+
+  .docflow-toolbar.docflow-compact .docflow-heading-trigger {
+    width: 84px;
+  }
+
+  .docflow-toolbar.docflow-compact .docflow-size-control .docflow-heading-trigger {
+    width: 62px;
+  }
+
+  .docflow-toolbar.docflow-compact .docflow-color-main {
+    flex-basis: 36px;
+  }
+
+  .docflow-toolbar.docflow-compact .docflow-color-toggle {
+    flex-basis: 18px;
+    width: 18px;
+    height: 36px;
+  }
+}
+
+/* ══════════════ 分屏 / 窄窗口紧凑态（JS 在普通折叠仍放不下时添加） ══════════════ */
+.docflow-toolbar.docflow-cramped {
+  gap: 1px;
+  padding: 4px 5px;
+}
+
+.docflow-toolbar.docflow-cramped .docflow-toolbar-button,
+.docflow-toolbar.docflow-cramped .docflow-color-main {
+  width: 28px;
+  height: 28px;
+}
+
+.docflow-toolbar.docflow-cramped .docflow-color-main {
+  flex-basis: 28px;
+}
+
+.docflow-toolbar.docflow-cramped .docflow-color-toggle {
+  flex-basis: 13px;
+  width: 13px;
+  height: 28px;
+}
+
+.docflow-toolbar.docflow-cramped .docflow-heading-trigger {
+  width: 72px;
+  height: 28px;
+  padding: 0 5px;
+  font-size: 12px;
+}
+
+.docflow-toolbar.docflow-cramped .docflow-size-control .docflow-heading-trigger {
+  width: 48px;
+  padding: 0 4px;
+}
+
+.docflow-toolbar.docflow-cramped .docflow-more > .docflow-toolbar-button {
+  width: auto;
+  min-width: 28px;
+}
+
+.docflow-toolbar.docflow-cramped .docflow-separator {
+  width: 4px;
+}
+
+.docflow-toolbar.docflow-cramped .docflow-color-preview {
+  bottom: 3px;
+  left: 7px;
+  right: 7px;
+}
+
+.docflow-toolbar.docflow-cramped .docflow-heading-menu {
+  min-width: 160px;
 }

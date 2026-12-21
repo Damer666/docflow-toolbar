@@ -1,5 +1,5 @@
-import type { App, Editor, MarkdownView } from "obsidian";
-import { Notice, setIcon } from "obsidian";
+import type { App, Editor, Hotkey, MarkdownView } from "obsidian";
+import { Notice, Platform, setIcon } from "obsidian";
 import { getStrings, type UiStrings } from "./i18n";
 import {
   PREFIX_RULES,
@@ -11,6 +11,7 @@ import {
   clearHtmlTextStyle,
   clearHtmlTextStyleProperty,
   getHeadingLevel,
+  getHtmlColorAtCursor,
   getHtmlFontSize,
   type CopiedTextFormat,
   indentListLines,
@@ -22,6 +23,7 @@ import {
   removeLink,
   isInlineFormatActive,
   isLinePrefixActive,
+  normalizeHexColor,
   setHeading,
   toggleComment,
   toggleBold,
@@ -30,21 +32,22 @@ import {
   toggleInlineFormat,
   toggleLinePrefix,
 } from "./formatting";
-
-export interface DocToolbarSettings {
-  iconSize: number;
-  compact: boolean;
-  sticky: boolean;
-  showAdvanced: boolean;
-  htmlEnhanced: boolean;
-  selectionToolbar: boolean;
-}
+import {
+  MAX_RECENT_COLORS,
+  catalogItem,
+  hiddenSetFor,
+  itemAvailable,
+  orderFor,
+  type ButtonCatalogItem,
+  type ColorChannel,
+  type DocToolbarSettings,
+} from "./settings";
 
 interface ButtonSpec {
   id: string;
   icon: string;
   label: string;
-  action: () => void;
+  action: (event?: MouseEvent) => void;
   isActive?: () => boolean;
 }
 
@@ -83,9 +86,6 @@ const HIGHLIGHT_COLOR_PRESETS: ColorPreset[] = [
   ["#ddf5f5", "浅青", "Light teal"], ["#e2f0d9", "浅绿", "Light green"], ["#d9d9d9", "浅灰", "Light gray"], ["#1f2329", "深灰", "Dark gray"],
 ];
 
-const RECENT_COLORS = new Map<string, string[]>();
-const MAX_RECENT_COLORS = 6;
-
 /** 字号下拉的固定档位（px）。 */
 const FONT_SIZE_PRESETS: number[] = [12, 14, 16, 18, 20, 24, 28, 32, 36, 48];
 /**
@@ -103,11 +103,57 @@ const HEADING_REFERENCE_SIZE: Record<number, number> = {
 };
 
 /** 颜色通道：字体颜色与高亮 / 背景色各一条，顶栏与悬浮气泡共用同一份当前色。 */
-type ColorChannel = "text-color" | "highlighter";
 const DEFAULT_COLOR_VALUE: Record<ColorChannel, string> = {
   "text-color": "#ff0000",
   highlighter: "#ffff00",
 };
+
+/** 插件命令 id → 按钮 id 的映射：用于在按钮悬停提示里显示已绑定的快捷键。 */
+const HOTKEY_COMMAND_BY_BUTTON: Record<string, string> = {
+  bold: "bold",
+  italic: "italic",
+  underline: "underline",
+  strike: "strike",
+  highlight: "highlight",
+  "inline-code": "inline-code",
+  bullet: "bullet",
+  numbered: "numbered",
+  task: "task",
+  quote: "quote",
+  link: "link",
+  wikilink: "wikilink",
+  attach: "attach",
+  table: "table",
+  "format-painter": "format-painter",
+  clear: "clear",
+  "clear-html-style": "clear-html-style",
+  "code-block": "code-block",
+  callout: "callout",
+  divider: "divider",
+  indent: "indent",
+  outdent: "outdent",
+  superscript: "superscript",
+  subscript: "subscript",
+  "insert-date": "insert-date",
+  "insert-time": "insert-time",
+  "insert-footnote": "insert-footnote",
+  "toggle-comment": "toggle-comment",
+  "remove-link": "remove-link",
+  "floating-bold": "bold",
+  "floating-italic": "italic",
+  "floating-underline": "underline",
+  "floating-highlight": "highlight",
+  "floating-link": "link",
+  "floating-wikilink": "wikilink",
+  "floating-format-painter": "format-painter",
+  "floating-clear": "clear",
+};
+
+interface HotkeyManagerLike {
+  getHotkeys?: (commandId: string) => Hotkey[] | undefined;
+  on?: (event: string, callback: () => void) => unknown;
+  offref?: (ref: unknown) => void;
+}
 
 export class EditorToolbar {
   private root: HTMLDivElement | null = null;
@@ -121,26 +167,42 @@ export class EditorToolbar {
   private fontSizeMenu: HTMLDivElement | null = null;
   /** 当前字号框显示的数值，用于「点同一档位不重复写样式」的判重。 */
   private fontSizeValue = "";
-  private htmlStyleGroup: HTMLDivElement | null = null;
   private advancedMenu: HTMLDetailsElement | null = null;
-  private highlightButton: HTMLButtonElement | null = null;
   private floatingRoot: HTMLDivElement | null = null;
-  private floatingColorControl: HTMLDivElement | null = null;
+  private floatingMore: HTMLDetailsElement | null = null;
+  private floatingMoreMenu: HTMLDivElement | null = null;
+  private floatingCaret: HTMLSpanElement | null = null;
+  /** 顶栏 / 浮动栏可排序控件（按按钮 id 登记，DOM 顺序由设置决定）。 */
+  private topItems = new Map<string, HTMLElement>();
+  private floatItems = new Map<string, HTMLElement>();
   /** 每条色道的当前色：顶栏与悬浮气泡的「当前色」共用这一份，任一处选色后同步各自色条。 */
   private colorValues: Record<ColorChannel, string> = { ...DEFAULT_COLOR_VALUE };
+  /** 光标所在文字的实际颜色 / 背景色（临时跟随，不改写当前色）。 */
+  private cursorColors: Record<ColorChannel, string | null> = { "text-color": null, highlighter: null };
   /** 每条色道在所有控件里注册的色条元素，选色/恢复默认时统一刷新。 */
   private colorPreviews: Record<ColorChannel, Set<HTMLElement>> = {
     "text-color": new Set(),
     highlighter: new Set(),
   };
+  /** 每条色道的控件根节点：用于切换「跟随光标」样式与提示。 */
+  private colorControls: Record<ColorChannel, Set<HTMLElement>> = {
+    "text-color": new Set(),
+    highlighter: new Set(),
+  };
   private buttons = new Map<string, HTMLButtonElement>();
+  private buttonSpecs = new Map<string, ButtonSpec>();
   private copiedFormat: CopiedTextFormat | null = null;
+  private formatPainterLocked = false;
+  /** 格式刷单击的延后执行定时器（给双击留判定窗口）。 */
+  private formatPainterTimer: number | null = null;
   private cleanup: Array<() => void> = [];
   private savedSelection: { from: { line: number; ch: number }; to: { line: number; ch: number } } | null = null;
   private overflowRow: HTMLDivElement | null = null;
-  private overflowOrder: HTMLElement[] = [];
-  private overflowAnchors = new Map<HTMLElement, Comment>();
   private overflowObserver: ResizeObserver | null = null;
+  private overflowCount = 0;
+  private topSignature = "";
+  private floatSignature = "";
+  private floatLayoutKey = "";
   private readonly t: UiStrings = getStrings();
 
   constructor(
@@ -148,6 +210,7 @@ export class EditorToolbar {
     private readonly app: App,
     private settings: DocToolbarSettings,
     private readonly runCommand: (commandId: string) => void,
+    private readonly persistSettings: () => void,
   ) {}
 
   mount(): boolean {
@@ -178,9 +241,9 @@ export class EditorToolbar {
       this.floatingRoot.addEventListener("pointerdown", onToolbarPointerDown, true);
       this.cleanup.push(() => this.floatingRoot?.removeEventListener("pointerdown", onToolbarPointerDown, true));
     }
-    this.applySettings(this.settings);
     this.bindEditorEvents();
-    this.update();
+    this.applySettings(this.settings);
+    this.update(true);
     return true;
   }
 
@@ -189,8 +252,6 @@ export class EditorToolbar {
     this.cleanup = [];
     this.overflowObserver?.disconnect();
     this.overflowObserver = null;
-    this.overflowAnchors.clear();
-    this.overflowOrder = [];
     this.root?.remove();
     this.root = null;
     this.headingControl = null;
@@ -202,14 +263,27 @@ export class EditorToolbar {
     this.fontSizeCurrentLabel = null;
     this.fontSizeMenu = null;
     this.fontSizeValue = "";
-    this.htmlStyleGroup = null;
     this.advancedMenu = null;
     this.floatingRoot?.remove();
     this.floatingRoot = null;
-    this.floatingColorControl = null;
+    this.floatingMore = null;
+    this.floatingMoreMenu = null;
+    this.floatingCaret = null;
+    this.topItems.clear();
+    this.floatItems.clear();
     this.colorValues = { ...DEFAULT_COLOR_VALUE };
+    this.cursorColors = { "text-color": null, highlighter: null };
     this.colorPreviews = { "text-color": new Set(), highlighter: new Set() };
+    this.colorControls = { "text-color": new Set(), highlighter: new Set() };
     this.buttons.clear();
+    this.buttonSpecs.clear();
+    this.clearFormatPainterTimer();
+    this.copiedFormat = null;
+    this.formatPainterLocked = false;
+    this.topSignature = "";
+    this.floatSignature = "";
+    this.floatLayoutKey = "";
+    this.overflowCount = 0;
     this.view.contentEl.removeClass("docflow-editor");
   }
 
@@ -219,19 +293,81 @@ export class EditorToolbar {
     this.root.classList.toggle("docflow-compact", settings.compact);
     this.root.classList.toggle("docflow-static", !settings.sticky);
     this.root.style.setProperty("--docflow-icon-size", `${settings.iconSize}px`);
-    if (this.htmlStyleGroup) this.htmlStyleGroup.hidden = !settings.htmlEnhanced;
-    if (this.advancedMenu) this.advancedMenu.hidden = !settings.showAdvanced;
-    // HTML 模式下由合并按钮同时负责高亮和背景色；普通模式保留原生高亮按钮。
-    if (this.highlightButton) this.highlightButton.hidden = settings.htmlEnhanced;
-    if (this.floatingRoot) this.floatingRoot.hidden = !settings.selectionToolbar || !this.view.editor.getSelection();
-    if (this.floatingColorControl) this.floatingColorControl.hidden = !settings.htmlEnhanced;
-    if (settings.selectionToolbar && this.view.editor.getSelection()) this.positionFloatingToolbar();
-    this.reflowOverflow();
+    if (!settings.htmlEnhanced) {
+      this.cursorColors = { "text-color": null, highlighter: null };
+    }
+
+    const topSignature = this.computeTopSignature();
+    const topChanged = topSignature !== this.topSignature;
+    this.topSignature = topSignature;
+    const floatSignature = this.computeFloatSignature();
+    const floatChanged = floatSignature !== this.floatSignature;
+    this.floatSignature = floatSignature;
+
+    if (topChanged) {
+      this.reflowOverflow();
+    }
+    if (floatChanged) {
+      this.floatLayoutKey = "";
+    }
+    this.refreshColorPreviews("text-color");
+    this.refreshColorPreviews("highlighter");
+    this.update(true);
+  }
+
+  private computeTopSignature(): string {
+    const s = this.settings;
+    return [
+      s.htmlEnhanced ? "h1" : "h0",
+      s.showAdvanced ? "m1" : "m0",
+      s.compact ? "c1" : "c0",
+      String(s.iconSize),
+      orderFor("top", s).join(","),
+      [...hiddenSetFor("top", s)].join(","),
+    ].join("|");
+  }
+
+  private computeFloatSignature(): string {
+    const s = this.settings;
+    return [
+      s.htmlEnhanced ? "h1" : "h0",
+      orderFor("float", s).join(","),
+      [...hiddenSetFor("float", s)].join(","),
+    ].join("|");
+  }
+
+  private registerItem(area: "top" | "float", id: string, element: HTMLElement): void {
+    element.dataset.docflowItem = id;
+    (area === "top" ? this.topItems : this.floatItems).set(id, element);
+  }
+
+  private itemShown(area: "top" | "float", id: string): boolean {
+    return !hiddenSetFor(area, this.settings).has(id) && itemAvailable(id, this.settings);
+  }
+
+  private makeSeparator(): HTMLElement {
+    const separator = createSpan();
+    separator.className = "docflow-separator";
+    separator.setAttribute("aria-hidden", "true");
+    return separator;
+  }
+
+  private visibleEntries(area: "top" | "float"): Array<{ id: string; item: ButtonCatalogItem; el: HTMLElement }> {
+    const items = area === "top" ? this.topItems : this.floatItems;
+    const entries: Array<{ id: string; item: ButtonCatalogItem; el: HTMLElement }> = [];
+    for (const id of orderFor(area, this.settings)) {
+      if (!this.itemShown(area, id)) continue;
+      const item = catalogItem(area, id);
+      const el = items.get(id);
+      if (!item || !el) continue;
+      entries.push({ id, item, el });
+    }
+    return entries;
   }
 
   /**
-   * 顶栏保持单行：容器变窄时，从右向左把普通按钮折叠进「更多」菜单的溢出行。
-   * 复杂控件（标题下拉、颜色控件、更多按钮本身）始终保留在顶栏。
+   * 顶栏保持单行：按用户配置渲染顺序与分组留白，容器变窄时从右向左把普通按钮
+   * 折叠进「更多」菜单的溢出行。复杂控件（下拉、颜色、更多）始终留在顶栏。
    */
   private setupOverflow(root: HTMLElement): void {
     const menu = this.advancedMenu?.querySelector<HTMLElement>(".docflow-more-menu");
@@ -241,21 +377,6 @@ export class EditorToolbar {
     row.className = "docflow-overflow-row";
     menu.insertBefore(row, menu.firstChild);
     this.overflowRow = row;
-
-    // 只有顶栏的直接子 button 参与折叠；撤销/重做、summary、select、div 始终常驻。
-    const keepCommands = new Set(["undo", "redo"]);
-    const candidates: HTMLButtonElement[] = [];
-    for (const el of Array.from(root.children)) {
-      if (el.tagName !== "BUTTON") continue;
-      const button = el as HTMLButtonElement;
-      if (!keepCommands.has(button.dataset.command ?? "")) candidates.push(button);
-    }
-    this.overflowOrder = candidates;
-    candidates.forEach((el) => {
-      const anchor = activeDocument.createComment("docflow-overflow-slot");
-      el.parentNode?.insertBefore(anchor, el);
-      this.overflowAnchors.set(el, anchor);
-    });
 
     let lastWidth = 0;
     if (typeof ResizeObserver !== "undefined") {
@@ -270,66 +391,129 @@ export class EditorToolbar {
     }
     // 启动瞬间布局可能未就绪，延后一帧再测一次，避免误折叠。
     window.requestAnimationFrame(() => this.reflowOverflow());
-    this.reflowOverflow();
+  }
+
+  private renderTopBar(overflowCount: number): void {
+    const root = this.root;
+    if (!root) return;
+    root.empty();
+    this.overflowRow?.empty();
+    const entries = this.visibleEntries("top");
+    const candidateIds = entries.filter((entry) => entry.el.tagName === "BUTTON").map((entry) => entry.id);
+    const count = Math.min(overflowCount, candidateIds.length);
+    const overflowIds = new Set(candidateIds.slice(candidateIds.length - count));
+
+    let previousGroup: number | null = null;
+    let visibleCount = 0;
+    for (const entry of entries) {
+      const el = entry.el;
+      el.hidden = false;
+      if (overflowIds.has(entry.id) && this.overflowRow) {
+        this.overflowRow.appendChild(el);
+        continue;
+      }
+      if (previousGroup !== null && previousGroup !== entry.item.group) {
+        root.appendChild(this.makeSeparator());
+      }
+      root.appendChild(el);
+      previousGroup = entry.item.group;
+      visibleCount += 1;
+    }
+    root.style.display = visibleCount === 0 ? "none" : "";
   }
 
   private reflowOverflow(): void {
     const root = this.root;
     const row = this.overflowRow;
-    if (!root || !row) return;
-    // 容器宽度未就绪时不折叠，避免把所有按钮误塞进溢出菜单。
-    if (root.clientWidth <= 0) return;
-
-    // 先全部归位，再按当前宽度重新计算，保证放大窗口时能恢复。
-    for (const el of this.overflowOrder) {
-      if (el.parentElement !== row) continue;
-      const anchor = this.overflowAnchors.get(el);
-      if (anchor?.parentNode) anchor.parentNode.insertBefore(el, anchor.nextSibling);
-    }
-    root.querySelectorAll<HTMLElement>(".docflow-separator").forEach((sep) => {
-      sep.hidden = false;
-    });
-
+    if (!root || !row || root.clientWidth <= 0) return;
+    const candidateCount = this.visibleEntries("top").filter((entry) => entry.el.tagName === "BUTTON").length;
     const fits = () => root.scrollWidth <= root.clientWidth + 1;
-    if (fits()) return;
-
-    for (let i = this.overflowOrder.length - 1; i >= 0; i -= 1) {
-      if (fits()) break;
-      row.insertBefore(this.overflowOrder[i], row.firstChild);
-    }
-
-    // 隐藏折叠后悬空的分隔留白。
-    const children = Array.from(root.children);
-    children.forEach((child, index) => {
-      if (!child.classList.contains("docflow-separator")) return;
-      const next = children[index + 1] as HTMLElement | undefined;
-      if (!next || next.hidden || next.classList.contains("docflow-separator")) {
-        (child as HTMLElement).hidden = true;
+    const balance = (): number => {
+      let count = 0;
+      this.renderTopBar(count);
+      while (!fits() && count < candidateCount) {
+        count += 1;
+        this.renderTopBar(count);
       }
-    });
+      return count;
+    };
+    root.classList.remove("docflow-cramped");
+    let count = balance();
+    // 分屏 / 窄窗口：普通折叠仍放不下时进入紧凑态（文字筹码、间距缩小），再收一遍。
+    if (!fits()) {
+      root.classList.add("docflow-cramped");
+      count = balance();
+    }
+    this.overflowCount = count;
   }
 
-  update(): void {
+  private renderFloatingBar(overflowCount: number): void {
+    const root = this.floatingRoot;
+    if (!root) return;
+    root.empty();
+    this.floatingMoreMenu?.empty();
+    const entries = this.visibleEntries("float");
+    const count = Math.min(overflowCount, entries.length);
+    const overflowIds = new Set(entries.slice(entries.length - count).map((entry) => entry.id));
+    for (const entry of entries) {
+      const el = entry.el;
+      el.hidden = false;
+      if (overflowIds.has(entry.id) && this.floatingMoreMenu) {
+        this.floatingMoreMenu.appendChild(el);
+      } else {
+        root.appendChild(el);
+      }
+    }
+    if (this.floatingMore) {
+      this.floatingMore.hidden = count === 0;
+      root.appendChild(this.floatingMore);
+    }
+    if (this.floatingCaret) root.appendChild(this.floatingCaret);
+    root.classList.toggle("is-empty", entries.length === 0);
+  }
+
+  /** 浮动栏宽度不够（分屏、手机）时，把末尾按钮收进「⋯」而不是被裁切。 */
+  private layoutFloatingOverflow(): void {
+    const root = this.floatingRoot;
+    if (!root || root.hidden) return;
+    const entries = this.visibleEntries("float");
+    const limit = Math.max(140, window.innerWidth - 16);
+    const naturalWidth = () => {
+      root.classList.add("is-measuring");
+      const width = root.scrollWidth;
+      root.classList.remove("is-measuring");
+      return width;
+    };
+    let count = 0;
+    this.renderFloatingBar(0);
+    while (naturalWidth() > limit && count < entries.length) {
+      count += 1;
+      this.renderFloatingBar(count);
+    }
+  }
+
+  update(force = false): void {
     if (!this.root) return;
     const editor = this.view.editor;
+    const follow = force || this.settings.followFormatting;
 
-    this.syncHeadingControl(getHeadingLevel(editor));
-    this.syncFontSizeControl(editor);
-
-    this.buttons.forEach((button, id) => {
-      const spec = this.buttonSpecs.get(id);
-      const active = spec?.isActive?.() ?? false;
-      button.classList.toggle("is-active", active);
-      button.setAttribute("aria-pressed", String(active));
-    });
+    if (follow) {
+      this.syncHeadingControl(getHeadingLevel(editor));
+      this.syncFontSizeControl(editor);
+      this.syncCursorColors(editor);
+      this.buttons.forEach((button, id) => {
+        const spec = this.buttonSpecs.get(id);
+        const active = spec?.isActive?.() ?? false;
+        button.classList.toggle("is-active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+    }
     this.syncFormatPainterState();
     this.updateFloatingToolbar();
+    if (force) this.refreshHotkeyHints();
   }
 
-  private buttonSpecs = new Map<string, ButtonSpec>();
-
   private buildHistoryGroup(root: HTMLElement): void {
-    this.addGroup(root);
     this.addButton(root, {
       id: "undo",
       icon: "undo-2",
@@ -351,7 +535,6 @@ export class EditorToolbar {
   }
 
   private buildStyleGroup(root: HTMLElement): void {
-    this.addGroup(root);
     const control = createDiv();
     control.className = "docflow-heading-control";
 
@@ -399,9 +582,10 @@ export class EditorToolbar {
       setIcon(check, "check");
       item.appendChild(check);
 
-      item.addEventListener("click", () => {
+      item.addEventListener("click", (event) => {
         this.withEditor((editor) => setHeading(editor, value));
         this.setHeadingOpen(false);
+        if (event.detail === 0) trigger.focus();
       });
       menu.appendChild(item);
     });
@@ -411,21 +595,68 @@ export class EditorToolbar {
       trigger.setAttribute("aria-expanded", String(open));
     };
     trigger.addEventListener("click", () => setOpen(!control.classList.contains("is-open")));
-    control.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") setOpen(false);
-    });
     const onPointerDown = (event: PointerEvent) => {
       if (!control.contains(event.target as Node)) setOpen(false);
     };
     activeDocument.addEventListener("pointerdown", onPointerDown);
     this.cleanup.push(() => activeDocument.removeEventListener("pointerdown", onPointerDown));
+    this.bindDropdownKeyboard(control, trigger, menu, setOpen);
 
     control.append(trigger, menu);
+    this.registerItem("top", "heading", control);
     root.appendChild(control);
     this.headingControl = control;
     this.headingTrigger = trigger;
     this.headingCurrentLabel = currentLabel;
     this.headingMenu = menu;
+  }
+
+  /** 自定义下拉的键盘操作：↑↓ 进入/移动，Home/End 首尾，Esc 关闭并回到触发按钮。 */
+  private bindDropdownKeyboard(
+    control: HTMLElement,
+    trigger: HTMLButtonElement,
+    menu: HTMLElement,
+    setOpen: (open: boolean) => void,
+  ): void {
+    const options = () => Array.from(menu.querySelectorAll<HTMLElement>(".docflow-heading-option:not([hidden])"));
+    const isOpen = () => control.classList.contains("is-open");
+    const focusOption = (edge?: "first" | "last") => {
+      const items = options();
+      if (!items.length) return;
+      const selected = items.find((item) => item.classList.contains("is-selected"));
+      const target = edge === "first" ? items[0] : edge === "last" ? items[items.length - 1] : selected ?? items[0];
+      target.focus();
+    };
+    trigger.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      event.preventDefault();
+      if (!isOpen()) setOpen(true);
+      focusOption(event.key === "ArrowUp" ? "last" : undefined);
+    });
+    control.addEventListener("keydown", (event) => {
+      const key = event.key;
+      if (key === "Escape") {
+        if (!isOpen()) return;
+        event.stopPropagation();
+        setOpen(false);
+        trigger.focus();
+        return;
+      }
+      if (!isOpen()) return;
+      if (key !== "ArrowDown" && key !== "ArrowUp" && key !== "Home" && key !== "End") return;
+      const active = activeDocument.activeElement as HTMLElement | null;
+      if (!active || active === trigger || !menu.contains(active)) return;
+      const items = options();
+      const index = items.indexOf(active);
+      if (index < 0) return;
+      let next = index;
+      if (key === "ArrowDown") next = index + 1;
+      else if (key === "ArrowUp") next = index - 1;
+      else if (key === "Home") next = 0;
+      else if (key === "End") next = items.length - 1;
+      event.preventDefault();
+      if (next >= 0 && next < items.length) items[next].focus();
+    });
   }
 
   /** 根据当前光标所在段落级别，同步自定义下拉的显示文字与选中项。 */
@@ -496,10 +727,11 @@ export class EditorToolbar {
         check.setAttribute("aria-hidden", "true");
         setIcon(check, "check");
         item.appendChild(check);
-        item.addEventListener("click", () => {
+        item.addEventListener("click", (event) => {
           this.applyFontSizeChoice(value);
           this.fontSizeControl?.classList.remove("is-open");
           this.fontSizeTrigger?.setAttribute("aria-expanded", "false");
+          if (event.detail === 0) this.fontSizeTrigger?.focus();
         });
 
         // 按数值顺序插入，避免临时项跑到菜单末尾。
@@ -551,9 +783,18 @@ export class EditorToolbar {
     const colorControl = this.makeColorControl(this.t.textColor, "text-color", TEXT_COLOR_PRESETS, (color) => {
       this.withEditor((editor) => applyHtmlTextStyle(editor, { color }));
     });
+    this.registerItem("float", "floating-text-color", colorControl);
     root.appendChild(colorControl);
-    this.floatingColorControl = colorControl;
-    root.appendChild(this.makeHighlightControl());
+    this.addButton(root, {
+      id: "floating-highlight",
+      icon: "highlighter",
+      label: this.t.highlight,
+      action: () => this.withEditor((editor) => toggleInlineFormat(editor, "==", this.t.placeholderHighlight)),
+      isActive: () => isInlineFormatActive(this.view.editor, "=="),
+    });
+    const highlightBg = this.makeHighlightControl();
+    this.registerItem("float", "floating-highlight-bg", highlightBg);
+    root.appendChild(highlightBg);
     this.addButton(root, {
       id: "floating-link",
       icon: "link",
@@ -570,7 +811,7 @@ export class EditorToolbar {
       id: "floating-format-painter",
       icon: "paintbrush",
       label: this.t.formatPainter,
-      action: () => this.toggleFormatPainter(),
+      action: (event) => this.handleFormatPainterClick(event),
     });
     this.addButton(root, {
       id: "floating-clear",
@@ -578,18 +819,59 @@ export class EditorToolbar {
       label: this.t.clearFormatting,
       action: () => this.withEditor((editor) => clearFormatting(editor)),
     });
-
+    this.buildFloatingMore(root);
     activeDocument.body.appendChild(root);
+  }
+
+  private buildFloatingMore(root: HTMLElement): void {
+    const details = createEl("details");
+    details.className = "docflow-floating-more";
+    details.hidden = true;
+    const summary = createEl("summary");
+    summary.className = "docflow-toolbar-button";
+    summary.setAttribute("aria-label", this.t.moreFormatting);
+    summary.setAttribute("aria-haspopup", "menu");
+    summary.addEventListener("mousedown", (event) => event.preventDefault());
+    setIcon(summary, "more-horizontal");
+    details.appendChild(summary);
+    const menu = createDiv();
+    menu.className = "docflow-floating-more-menu";
+    details.appendChild(menu);
+    menu.addEventListener("click", (event) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("button.docflow-toolbar-button, button.docflow-color-main")) details.open = false;
+    });
+    const onPointerDown = (event: PointerEvent) => {
+      if (!details.contains(event.target as Node)) details.open = false;
+    };
+    activeDocument.addEventListener("pointerdown", onPointerDown);
+    this.cleanup.push(() => activeDocument.removeEventListener("pointerdown", onPointerDown));
+
+    const caret = createSpan();
+    caret.className = "docflow-floating-caret";
+    caret.setAttribute("aria-hidden", "true");
+    this.floatingCaret = caret;
+    this.floatingMore = details;
+    this.floatingMoreMenu = menu;
   }
 
   private updateFloatingToolbar(): void {
     const root = this.floatingRoot;
     if (!root) return;
-    if (!this.settings.selectionToolbar || !this.view.editor.getSelection()) {
+    if (!this.settings.selectionToolbar || !this.view.editor.getSelection() || this.visibleEntries("float").length === 0) {
       root.hidden = true;
       return;
     }
     root.hidden = false;
+    const layoutKey = [
+      this.floatSignature,
+      window.innerWidth,
+      this.settings.selectionToolbar ? "1" : "0",
+    ].join("|");
+    if (layoutKey !== this.floatLayoutKey) {
+      this.floatLayoutKey = layoutKey;
+      this.layoutFloatingOverflow();
+    }
     this.positionFloatingToolbar();
   }
 
@@ -618,7 +900,7 @@ export class EditorToolbar {
 
     const width = root.offsetWidth;
     const height = root.offsetHeight;
-    const gap = 8;
+    const gap = 10;
     const viewportPadding = 8;
     const selectionCenter = (selectionRect.left + selectionRect.right) / 2;
     const left = Math.max(
@@ -638,6 +920,9 @@ export class EditorToolbar {
     root.style.left = `${Math.round(left)}px`;
     root.style.top = `${Math.round(top)}px`;
     root.dataset.placement = placement;
+    // 小尖角指向选区中心，并限制在工具栏圆角范围内。
+    const caretX = Math.max(16, Math.min(width - 16, selectionCenter - left));
+    root.style.setProperty("--docflow-caret-x", `${Math.round(caretX)}px`);
   }
 
   /**
@@ -696,9 +981,10 @@ export class EditorToolbar {
       setIcon(check, "check");
       item.appendChild(check);
 
-      item.addEventListener("click", () => {
+      item.addEventListener("click", (event) => {
         this.applyFontSizeChoice(value);
         setOpen(false);
+        if (event.detail === 0) trigger.focus();
       });
       menu.appendChild(item);
     };
@@ -707,14 +993,12 @@ export class EditorToolbar {
     FONT_SIZE_PRESETS.forEach((size) => appendOption(String(size), String(size)));
 
     trigger.addEventListener("click", () => setOpen(!control.classList.contains("is-open")));
-    control.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") setOpen(false);
-    });
     const onPointerDown = (event: PointerEvent) => {
       if (!control.contains(event.target as Node)) setOpen(false);
     };
     activeDocument.addEventListener("pointerdown", onPointerDown);
     this.cleanup.push(() => activeDocument.removeEventListener("pointerdown", onPointerDown));
+    this.bindDropdownKeyboard(control, trigger, menu, setOpen);
 
     control.append(trigger, menu);
     this.fontSizeControl = control;
@@ -737,51 +1021,84 @@ export class EditorToolbar {
   }
 
   private buildHtmlStyleGroup(root: HTMLElement): void {
-    this.addGroup(root);
-    const group = createDiv();
-    group.className = "docflow-html-style-group";
-    group.setAttribute("role", "group");
-    group.setAttribute("aria-label", this.t.htmlEnhancedGroup);
+    const sizeControl = this.makeFontSizeControl();
+    this.registerItem("top", "size", sizeControl);
+    root.appendChild(sizeControl);
 
-    group.appendChild(this.makeFontSizeControl());
-
-    group.appendChild(this.makeColorControl(this.t.textColor, "text-color", TEXT_COLOR_PRESETS, (color) => {
+    const textColor = this.makeColorControl(this.t.textColor, "text-color", TEXT_COLOR_PRESETS, (color) => {
       this.withEditor((editor) => applyHtmlTextStyle(editor, { color }));
-    }));
-    group.appendChild(this.makeHighlightControl());
+    });
+    this.registerItem("top", "text-color", textColor);
+    root.appendChild(textColor);
+
+    const highlight = this.makeHighlightControl();
+    this.registerItem("top", "highlight-bg", highlight);
+    root.appendChild(highlight);
 
     const clearButton = createEl("button");
     clearButton.type = "button";
     clearButton.className = "docflow-toolbar-button";
     clearButton.dataset.command = "clear-html-style";
+    clearButton.dataset.baseLabel = this.t.removeHtmlStyles;
     clearButton.setAttribute("aria-label", this.t.removeHtmlStyles);
     clearButton.textContent = "A̸";
     clearButton.addEventListener("mousedown", (event) => event.preventDefault());
-    clearButton.addEventListener("click", () => this.withEditor(clearHtmlTextStyle));
-    group.appendChild(clearButton);
-
-    root.appendChild(group);
-    this.htmlStyleGroup = group;
+    clearButton.addEventListener("click", () => {
+      this.withEditor(clearHtmlTextStyle);
+      this.update(true);
+    });
+    this.registerItem("top", "clear-html-style", clearButton);
+    root.appendChild(clearButton);
   }
 
   /**
-   * 把某个色条元素登记到色道：初始化成共享当前色，并在之后任意控件改色时统一刷新。
+   * 把某个色条元素登记到色道：初始化成当前显示色，并在之后任意改色/光标移动时统一刷新。
    * 顶栏与悬浮气泡各有一个同色道的控件，靠这里实现「一处选色，两处色条同步」。
    */
   private trackColorPreview(channel: ColorChannel, preview: HTMLElement): void {
-    preview.style.backgroundColor = this.colorValues[channel];
+    preview.style.backgroundColor = this.shownColor(channel);
     this.colorPreviews[channel].add(preview);
     this.cleanup.push(() => {
       this.colorPreviews[channel].delete(preview);
     });
   }
 
+  private shownColor(channel: ColorChannel): string {
+    return this.cursorColors[channel] ?? this.colorValues[channel];
+  }
+
   /** 更新色道当前色，并同步所有已登记的色条（顶栏 + 悬浮气泡）。 */
   private setColorChannel(channel: ColorChannel, color: string): void {
     this.colorValues[channel] = color;
+    this.cursorColors[channel] = null;
+    this.refreshColorPreviews(channel);
+  }
+
+  private refreshColorPreviews(channel: ColorChannel): void {
+    const shown = this.shownColor(channel);
     this.colorPreviews[channel].forEach((preview) => {
-      preview.style.backgroundColor = color;
+      preview.style.backgroundColor = shown;
     });
+    const derived = this.cursorColors[channel] !== null;
+    this.colorControls[channel].forEach((control) => {
+      control.classList.toggle("is-derived", derived);
+      const label = control.dataset.colorLabel ?? "";
+      control.title = derived && label ? this.t.derivedColorTitle(label, shown) : "";
+    });
+  }
+
+  /** 光标落在已有颜色 / 高亮的文字上时，色条临时显示该处实际颜色；离开后回到当前色。 */
+  private syncCursorColors(editor: Editor): void {
+    const textColor = this.settings.htmlEnhanced ? getHtmlColorAtCursor(editor, "color") : null;
+    const background = this.settings.htmlEnhanced ? getHtmlColorAtCursor(editor, "backgroundColor") : null;
+    if (this.cursorColors["text-color"] !== textColor) {
+      this.cursorColors["text-color"] = textColor;
+      this.refreshColorPreviews("text-color");
+    }
+    if (this.cursorColors.highlighter !== background) {
+      this.cursorColors.highlighter = background;
+      this.refreshColorPreviews("highlighter");
+    }
   }
 
   private closeColorPopup(details: HTMLElement): void {
@@ -791,13 +1108,12 @@ export class EditorToolbar {
 
   private makeColorControl(
     label: string,
-    glyph: string,
+    channel: ColorChannel,
     presets: ColorPreset[],
     onChange: (color: string) => void,
   ): HTMLDivElement {
-    const channel: ColorChannel = "text-color";
     const initialColor = DEFAULT_COLOR_VALUE[channel];
-    const details = this.makeColorPopup(label, glyph, this.colorValues[channel], () =>
+    const details = this.makeColorPopup(label, channel === "text-color" ? "text-color" : "highlighter", this.colorValues[channel], () =>
       onChange(this.colorValues[channel]),
     );
     const palette = details.querySelector<HTMLElement>(".docflow-color-palette");
@@ -833,6 +1149,7 @@ export class EditorToolbar {
 
   private makeHighlightControl(): HTMLDivElement {
     const channel: ColorChannel = "highlighter";
+    const label = this.t.highlightBg;
     const initialColor = DEFAULT_COLOR_VALUE[channel];
     const applyColor = (color: string) => {
       this.withEditor((editor) => {
@@ -845,7 +1162,7 @@ export class EditorToolbar {
     };
     // 主按钮点击 = 应用当前高亮色（与字体颜色一致）；箭头展开色板。
     const details = this.makeColorPopup(
-      this.t.highlightBg,
+      label,
       "highlighter",
       this.colorValues[channel],
       () => applyColor(this.colorValues[channel]),
@@ -858,7 +1175,7 @@ export class EditorToolbar {
         palette.empty();
         this.appendColorSection(
           palette,
-          this.t.highlightBg,
+          label,
           channel,
           HIGHLIGHT_COLOR_PRESETS,
           (color) => {
@@ -889,6 +1206,7 @@ export class EditorToolbar {
   ): HTMLDivElement {
     const details = createDiv();
     details.className = "docflow-color-control";
+    details.dataset.colorLabel = label;
     const split = createDiv();
     split.className = "docflow-color-split";
 
@@ -938,6 +1256,11 @@ export class EditorToolbar {
     setIcon(arrow, "chevron-down");
     toggleButton.appendChild(arrow);
 
+    const palette = createDiv();
+    palette.className = "docflow-color-palette";
+    palette.setAttribute("role", "listbox");
+    palette.setAttribute("aria-label", label);
+
     const setOpen = (open: boolean) => {
       details.classList.toggle("is-open", open);
       if (onMainClick) mainButton.removeAttribute("aria-expanded");
@@ -954,20 +1277,72 @@ export class EditorToolbar {
       }
     });
     toggleButton.addEventListener("click", () => setOpen(!details.classList.contains("is-open")));
+
+    // 色板键盘操作：↑↓ 展开并聚焦当前色块；方向键在 6 列网格中移动，Esc 关闭回到箭头按钮。
+    const swatches = () => Array.from(palette.querySelectorAll<HTMLElement>(".docflow-color-swatch"));
+    const focusCurrentSwatch = () => {
+      const all = swatches();
+      if (!all.length) return;
+      (all.find((swatch) => swatch.classList.contains("is-current")) ?? all[0]).focus();
+    };
+    toggleButton.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!details.classList.contains("is-open")) setOpen(true);
+      focusCurrentSwatch();
+    });
     details.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") setOpen(false);
+      const key = event.key;
+      if (key === "Escape") {
+        if (!details.classList.contains("is-open")) return;
+        event.stopPropagation();
+        setOpen(false);
+        toggleButton.focus();
+        return;
+      }
+      if (!details.classList.contains("is-open")) return;
+      if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "ArrowUp" && key !== "ArrowDown" && key !== "Home" && key !== "End") {
+        return;
+      }
+      const active = activeDocument.activeElement as HTMLElement | null;
+      if (!active || !active.classList.contains("docflow-color-swatch")) return;
+      // 在当前色块所在的 6 列网格内移动（「最近使用」是独立网格，不参与行列计算）。
+      const grid = active.closest(".docflow-color-grid") ?? palette;
+      const all = Array.from(grid.querySelectorAll<HTMLElement>(".docflow-color-swatch"));
+      const index = all.indexOf(active);
+      if (index < 0) return;
+      const columns = 6;
+      let next = index;
+      if (key === "ArrowRight") next = index + 1;
+      else if (key === "ArrowLeft") next = index - 1;
+      else if (key === "ArrowDown") next = index + columns;
+      else if (key === "ArrowUp") next = index - columns;
+      else if (key === "Home") next = 0;
+      else if (key === "End") next = all.length - 1;
+      if (next < 0 || next >= all.length || (key === "ArrowRight" && next % columns === 0) || (key === "ArrowLeft" && index % columns === 0)) {
+        event.preventDefault();
+        return;
+      }
+      event.preventDefault();
+      all[next].focus();
     });
 
     split.append(mainButton, toggleButton);
     details.appendChild(split);
-    const palette = createDiv();
-    palette.className = "docflow-color-palette";
     details.appendChild(palette);
     const onPointerDown = (event: PointerEvent) => {
       if (!details.contains(event.target as Node)) setOpen(false);
     };
     activeDocument.addEventListener("pointerdown", onPointerDown);
     this.cleanup.push(() => activeDocument.removeEventListener("pointerdown", onPointerDown));
+
+    // 登记控件根节点：用于「跟随光标」样式与提示。
+    const channel: ColorChannel = glyph === "text-color" ? "text-color" : "highlighter";
+    this.colorControls[channel].add(details);
+    this.cleanup.push(() => {
+      this.colorControls[channel].delete(details);
+    });
     return details;
   }
 
@@ -983,10 +1358,17 @@ export class EditorToolbar {
     onSelect: (color: string) => void,
     onReset: () => void,
   ): void {
+    const current = normalizeHexColor(this.shownColor(channel));
     const addSwatch = (grid: HTMLElement, color: string, name: string) => {
       const swatch = createEl("button");
       swatch.type = "button";
       swatch.className = "docflow-color-swatch";
+      swatch.dataset.color = color;
+      const normalized = normalizeHexColor(color);
+      if (normalized && normalized === current) {
+        swatch.classList.add("is-current");
+        swatch.setAttribute("aria-current", "true");
+      }
       swatch.style.backgroundColor = color;
       swatch.title = name;
       swatch.setAttribute("aria-label", this.t.swatchAria(label, name));
@@ -998,7 +1380,7 @@ export class EditorToolbar {
       grid.appendChild(swatch);
     };
 
-    const recentColors = RECENT_COLORS.get(channel) ?? [];
+    const recentColors = this.settings.recentColors[channel] ?? [];
     if (recentColors.length > 0) {
       const recentSection = createDiv();
       recentSection.className = "docflow-color-section docflow-recent-colors";
@@ -1023,14 +1405,18 @@ export class EditorToolbar {
     grid.className = "docflow-color-grid";
     presets.forEach((preset) => addSwatch(grid, preset[0], this.presetName(preset)));
     section.appendChild(grid);
+
     const customLabel = createEl("label");
     customLabel.className = "docflow-custom-color";
+    const plus = createSpan();
+    plus.className = "docflow-custom-plus";
+    plus.setAttribute("aria-hidden", "true");
     const customText = createSpan();
     customText.textContent = this.t.customColor;
-    customLabel.appendChild(customText);
+    customLabel.append(plus, customText);
     const input = createEl("input");
     input.type = "color";
-    input.value = presets[0]?.[0] ?? "#ffff00";
+    input.value = current ?? presets[0]?.[0] ?? "#ffff00";
     input.className = "docflow-color-input";
     input.setAttribute("aria-label", this.t.customColorAria(label));
     input.addEventListener("change", () => {
@@ -1052,13 +1438,13 @@ export class EditorToolbar {
   }
 
   private rememberRecentColor(channel: ColorChannel, color: string): void {
-    const normalized = color.toLowerCase();
-    const recent = [normalized, ...(RECENT_COLORS.get(channel) ?? []).filter((item) => item !== normalized)];
-    RECENT_COLORS.set(channel, recent.slice(0, MAX_RECENT_COLORS));
+    const normalized = normalizeHexColor(color) ?? color.toLowerCase();
+    const recent = [normalized, ...(this.settings.recentColors[channel] ?? []).filter((item) => item !== normalized)];
+    this.settings.recentColors[channel] = recent.slice(0, MAX_RECENT_COLORS);
+    this.persistSettings();
   }
 
   private buildInlineGroup(root: HTMLElement): void {
-    this.addGroup(root);
     this.addButton(root, {
       id: "bold",
       icon: "bold",
@@ -1095,7 +1481,6 @@ export class EditorToolbar {
       action: () => this.withEditor((editor) => toggleInlineFormat(editor, "==", this.t.placeholderHighlight)),
       isActive: () => isInlineFormatActive(this.view.editor, "=="),
     });
-    this.highlightButton = this.buttons.get("highlight") ?? null;
     this.addButton(root, {
       id: "inline-code",
       icon: "code",
@@ -1106,7 +1491,6 @@ export class EditorToolbar {
   }
 
   private buildBlockGroup(root: HTMLElement): void {
-    this.addGroup(root);
     this.addButton(root, {
       id: "bullet",
       icon: "list",
@@ -1138,7 +1522,6 @@ export class EditorToolbar {
   }
 
   private buildInsertGroup(root: HTMLElement): void {
-    this.addGroup(root);
     this.addButton(root, {
       id: "link",
       icon: "link",
@@ -1170,9 +1553,83 @@ export class EditorToolbar {
       const button = this.buttons.get(id);
       if (!button) return;
       const active = this.copiedFormat !== null;
+      const locked = active && this.formatPainterLocked;
       button.classList.toggle("is-active", active);
+      button.classList.toggle("is-locked", locked);
       button.setAttribute("aria-pressed", String(active));
     });
+  }
+
+  private clearFormatPainterTimer(): void {
+    if (this.formatPainterTimer !== null) {
+      window.clearTimeout(this.formatPainterTimer);
+      this.formatPainterTimer = null;
+    }
+  }
+
+  private resetFormatPainter(notify: boolean): void {
+    this.clearFormatPainterTimer();
+    const had = this.copiedFormat !== null;
+    this.copiedFormat = null;
+    this.formatPainterLocked = false;
+    this.syncFormatPainterState();
+    if (notify && had) new Notice(this.t.noticeFormatCancelled);
+  }
+
+  /**
+   * 格式刷按钮点击：
+   * 单击稍作延后（240ms）再执行，避免双击的第一下就把格式「用掉」——未复制则复制选中格式，
+   * 已复制则应用一次；双击直接进入连续模式（未复制时先复制当前选区），锁定中双击/Esc 退出；
+   * 锁定中带选区单击继续应用，不带选区单击退出。
+   */
+  private handleFormatPainterClick(event?: MouseEvent): void {
+    const detail = event?.detail ?? 1;
+    if (detail === 1) {
+      this.clearFormatPainterTimer();
+      this.formatPainterTimer = window.setTimeout(() => {
+        this.formatPainterTimer = null;
+        this.performFormatPainterClick();
+      }, 240);
+      return;
+    }
+    this.clearFormatPainterTimer();
+    if (detail >= 2) {
+      this.lockFormatPainter();
+      return;
+    }
+    this.performFormatPainterClick();
+  }
+
+  private lockFormatPainter(): void {
+    if (this.formatPainterLocked) {
+      this.resetFormatPainter(true);
+      return;
+    }
+    if (!this.copiedFormat) {
+      const format = captureTextFormat(this.view.editor);
+      if (!format) {
+        new Notice(this.t.noticeSelectFormattedText);
+        return;
+      }
+      this.copiedFormat = format;
+    }
+    this.formatPainterLocked = true;
+    this.syncFormatPainterState();
+    new Notice(this.t.noticeFormatLocked);
+  }
+
+  private performFormatPainterClick(): void {
+    if (this.copiedFormat && this.formatPainterLocked) {
+      if (!this.view.editor.getSelection()) {
+        this.resetFormatPainter(true);
+        return;
+      }
+      const format = this.copiedFormat;
+      this.withEditor((editor) => applyTextFormat(editor, format));
+      this.syncFormatPainterState();
+      return;
+    }
+    this.toggleFormatPainter();
   }
 
   private toggleFormatPainter(): void {
@@ -1184,6 +1641,7 @@ export class EditorToolbar {
       const format = this.copiedFormat;
       this.withEditor((editor) => applyTextFormat(editor, format));
       this.copiedFormat = null;
+      this.formatPainterLocked = false;
       this.syncFormatPainterState();
       new Notice(this.t.noticeFormatApplied);
       return;
@@ -1194,17 +1652,17 @@ export class EditorToolbar {
       return;
     }
     this.copiedFormat = format;
+    this.formatPainterLocked = false;
     this.syncFormatPainterState();
     new Notice(this.t.noticeFormatCopied);
   }
 
   private buildUtilityGroup(root: HTMLElement): void {
-    this.addGroup(root);
     this.addButton(root, {
       id: "format-painter",
       icon: "paintbrush",
       label: this.t.formatPainter,
-      action: () => this.toggleFormatPainter(),
+      action: (event) => this.handleFormatPainterClick(event),
     });
     this.addButton(root, {
       id: "clear",
@@ -1218,6 +1676,7 @@ export class EditorToolbar {
     const summary = createEl("summary");
     summary.className = "docflow-toolbar-button";
     summary.setAttribute("aria-label", this.t.moreFormatting);
+    summary.addEventListener("mousedown", (event) => event.preventDefault());
     setIcon(summary, "more-horizontal");
     const arrow = createSpan();
     arrow.className = "docflow-dropdown-arrow";
@@ -1286,6 +1745,7 @@ export class EditorToolbar {
       this.makeMenuButton("remove-link", "unlink", this.t.removeLink, () => this.withEditor(removeLink)),
     );
     details.appendChild(menu);
+    this.registerItem("top", "more", details);
     root.appendChild(details);
     this.advancedMenu = details;
 
@@ -1296,29 +1756,25 @@ export class EditorToolbar {
     this.cleanup.push(() => activeDocument.removeEventListener("pointerdown", onPointerDown));
   }
 
-  private addGroup(root: HTMLElement): void {
-    const separator = createSpan();
-    separator.className = "docflow-separator";
-    separator.setAttribute("aria-hidden", "true");
-    root.appendChild(separator);
-  }
-
   private addButton(root: HTMLElement, spec: ButtonSpec): void {
     const button = createEl("button");
     button.type = "button";
     button.className = "docflow-toolbar-button";
     button.dataset.command = spec.id;
+    button.dataset.baseLabel = spec.label;
     button.setAttribute("aria-label", spec.label);
     button.setAttribute("aria-pressed", "false");
     setIcon(button, spec.icon);
     button.addEventListener("mousedown", (event) => event.preventDefault());
-    button.addEventListener("click", () => {
-      spec.action();
-      this.update();
+    button.addEventListener("click", (event) => {
+      spec.action(event);
+      this.update(true);
     });
-    root.appendChild(button);
+    const area: "top" | "float" = root === this.floatingRoot ? "float" : "top";
+    this.registerItem(area, spec.id, button);
     this.buttons.set(spec.id, button);
     this.buttonSpecs.set(spec.id, spec);
+    root.appendChild(button);
   }
 
   private makeMenuButton(
@@ -1331,6 +1787,7 @@ export class EditorToolbar {
     button.type = "button";
     button.className = "docflow-menu-button";
     button.dataset.command = id;
+    button.dataset.baseLabel = label;
     button.setAttribute("aria-label", label);
     setIcon(button, icon);
     const text = createSpan();
@@ -1340,9 +1797,88 @@ export class EditorToolbar {
     button.addEventListener("click", () => {
       action();
       if (this.advancedMenu) this.advancedMenu.open = false;
-      this.update();
+      this.update(true);
     });
     return button;
+  }
+
+  // ── 公开给命令系统的入口 ─────────────────────────────────────────────
+
+  getColorValue(channel: ColorChannel): string {
+    return this.colorValues[channel];
+  }
+
+  applyCurrentTextColor(): void {
+    this.withEditor((editor) => applyHtmlTextStyle(editor, { color: this.colorValues["text-color"] }));
+    this.update(true);
+  }
+
+  applyCurrentHighlightColor(): void {
+    const color = this.colorValues.highlighter;
+    this.withEditor((editor) => {
+      if (color.toLowerCase() === DEFAULT_COLOR_VALUE.highlighter) {
+        toggleInlineFormat(editor, "==", this.t.placeholderHighlight);
+      } else {
+        applyHtmlTextStyle(editor, { backgroundColor: color });
+      }
+    });
+    this.update(true);
+  }
+
+  toggleFormatPainterFromCommand(): void {
+    this.toggleFormatPainter();
+    this.update(true);
+  }
+
+  // ── 快捷键提示 ─────────────────────────────────────────────────────
+
+  private hotkeyManager(): HotkeyManagerLike | null {
+    const app = this.app as unknown as { hotkeyManager?: HotkeyManagerLike };
+    return app.hotkeyManager ?? null;
+  }
+
+  private formatHotkey(hotkey: Hotkey): string {
+    const isMac = Platform.isMacOS;
+    const modifiers = (hotkey.modifiers ?? []).map((modifier) => {
+      switch (modifier) {
+        case "Mod":
+          return isMac ? "⌘" : "Ctrl";
+        case "Ctrl":
+          return "Ctrl";
+        case "Alt":
+          return isMac ? "⌥" : "Alt";
+        case "Shift":
+          return isMac ? "⇧" : "Shift";
+        case "Meta":
+          return isMac ? "⌘" : "Win";
+        default:
+          return String(modifier);
+      }
+    });
+    const key = hotkey.key.length === 1 ? hotkey.key.toUpperCase() : hotkey.key;
+    return [...modifiers, key].join(isMac ? "" : "+");
+  }
+
+  /** 按钮悬停提示追加已绑定的快捷键（读取 Obsidian hotkeyManager）。 */
+  refreshHotkeyHints(): void {
+    const manager = this.hotkeyManager();
+    const containers = [this.root, this.floatingRoot].filter((el): el is HTMLDivElement => Boolean(el));
+    for (const container of containers) {
+      container.querySelectorAll<HTMLElement>("[data-command]").forEach((el) => {
+        const commandKey = HOTKEY_COMMAND_BY_BUTTON[el.dataset.command ?? ""];
+        if (!commandKey) return;
+        const base = el.dataset.baseLabel ?? el.getAttribute("aria-label") ?? "";
+        el.dataset.baseLabel = base;
+        let hint = "";
+        try {
+          const hotkeys = manager?.getHotkeys?.(`docflow-toolbar:${commandKey}`) ?? [];
+          if (hotkeys.length > 0) hint = ` (${this.formatHotkey(hotkeys[0])})`;
+        } catch {
+          hint = "";
+        }
+        el.setAttribute("aria-label", `${base}${hint}`);
+      });
+    }
   }
 
   private withEditor(action: (editor: Editor) => void): void {
@@ -1358,16 +1894,16 @@ export class EditorToolbar {
       }
     }
     action(editor);
-    this.captureSelection();
+    this.captureSelection(true);
   }
 
-  private captureSelection(): void {
+  private captureSelection(force = false): void {
     const editor = this.view.editor;
     this.savedSelection = {
       from: { ...editor.getCursor("from") },
       to: { ...editor.getCursor("to") },
     };
-    this.update();
+    this.update(force);
   }
 
   private samePosition(a: { line: number; ch: number }, b: { line: number; ch: number }): boolean {
@@ -1394,17 +1930,43 @@ export class EditorToolbar {
 
     const cancelFormatPainter = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || !this.copiedFormat) return;
-      this.copiedFormat = null;
-      this.update();
-      new Notice(this.t.noticeFormatCancelled);
+      this.resetFormatPainter(true);
     };
     activeDocument.addEventListener("keydown", cancelFormatPainter);
     this.cleanup.push(() => activeDocument.removeEventListener("keydown", cancelFormatPainter));
 
     const repositionFloatingToolbar = () => this.positionFloatingToolbar();
     window.addEventListener("scroll", repositionFloatingToolbar, true);
-    window.addEventListener("resize", repositionFloatingToolbar);
     this.cleanup.push(() => window.removeEventListener("scroll", repositionFloatingToolbar, true));
-    this.cleanup.push(() => window.removeEventListener("resize", repositionFloatingToolbar));
+
+    const onWindowResize = () => {
+      this.reflowOverflow();
+      if (!this.floatingRoot || this.floatingRoot.hidden) return;
+      this.floatLayoutKey = "";
+      this.updateFloatingToolbar();
+    };
+    window.addEventListener("resize", onWindowResize);
+    this.cleanup.push(() => window.removeEventListener("resize", onWindowResize));
+
+    const onWindowFocus = () => this.refreshHotkeyHints();
+    window.addEventListener("focus", onWindowFocus);
+    this.cleanup.push(() => window.removeEventListener("focus", onWindowFocus));
+
+    const manager = this.hotkeyManager();
+    if (manager?.on) {
+      try {
+        const ref = manager.on("changed", () => this.refreshHotkeyHints());
+        this.cleanup.push(() => {
+          try {
+            manager.offref?.(ref);
+          } catch {
+            // 忽略：窗口销毁后管理器可能已不可用
+          }
+        });
+      } catch {
+        // 旧版本没有该事件时忽略，靠窗口 focus 兜底刷新
+      }
+    }
   }
 }
+

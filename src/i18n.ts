@@ -90,6 +90,37 @@ export interface UiStrings {
   remountName: string;
   remountDesc: string;
   remountButton: string;
+  followFormattingName: string;
+  followFormattingDesc: string;
+  derivedColorTitle: (label: string, color: string) => string;
+  noticeFormatLocked: string;
+  settingsPreviewHeading: string;
+  settingsAppearanceHeading: string;
+  settingsFeaturesHeading: string;
+  settingsButtonsHeading: string;
+  settingsOtherHeading: string;
+  previewName: string;
+  previewDesc: string;
+  presetsName: string;
+  presetsDesc: string;
+  presetMinimal: string;
+  presetStandard: string;
+  presetFull: string;
+  buttonsTopName: string;
+  buttonsTopDesc: string;
+  buttonsFloatName: string;
+  buttonsFloatDesc: string;
+  moveUp: string;
+  moveDown: string;
+  toggleButtonAria: (label: string) => string;
+  resetSettingsName: string;
+  resetSettingsDesc: string;
+  resetSettingsButton: string;
+  commandSetHeading: (level: number) => string;
+  commandApplyTextColor: string;
+  commandApplyHighlightColor: string;
+  commandToggleCompact: string;
+  commandToggleFloating: string;
 }
 
 const ZH: UiStrings = {
@@ -169,7 +200,7 @@ const ZH: UiStrings = {
   iconSizeName: "图标大小",
   iconSizeDesc: "调整工具栏按钮图标的尺寸。",
   compactName: "紧凑模式",
-  compactDesc: "缩小按钮间距，让更多按钮在一行内显示。",
+  compactDesc: "缩小按钮尺寸与间距，让更多按钮在一行内显示。",
   stickyName: "顶部吸顶",
   stickyDesc: "滚动笔记时让工具栏停留在编辑区顶部。",
   htmlEnhancedName: "HTML 增强格式",
@@ -183,6 +214,38 @@ const ZH: UiStrings = {
   remountName: "重新挂载工具栏",
   remountDesc: "如果切换视图后工具栏没有出现，可点击这里重新挂载。",
   remountButton: "重新挂载",
+  followFormattingName: "跟随当前格式更新",
+  followFormattingDesc:
+    "光标移动时同步段落样式、字号、按钮激活状态和文字颜色；关闭后只在点击按钮时更新工具栏状态。",
+  derivedColorTitle: (label, color) => `${label}：光标处 ${color}`,
+  noticeFormatLocked: "格式刷已锁定：可连续刷多处，再次双击或按 Esc 退出",
+  settingsPreviewHeading: "预览与预设",
+  settingsAppearanceHeading: "外观",
+  settingsFeaturesHeading: "功能",
+  settingsButtonsHeading: "按钮布局",
+  settingsOtherHeading: "其他",
+  previewName: "工具栏预览",
+  previewDesc: "按当前设置实时生成，仅作预览、不可点击。",
+  presetsName: "按钮预设",
+  presetsDesc: "精简会隐藏使用频率较低的按钮；完整会显示全部按钮并打开「显示更多格式」。",
+  presetMinimal: "精简",
+  presetStandard: "标准",
+  presetFull: "完整",
+  buttonsTopName: "顶栏按钮",
+  buttonsTopDesc: "勾选控制显隐，拖动或使用箭头调整顺序；标注 HTML 的按钮只在开启 HTML 增强格式后出现。",
+  buttonsFloatName: "选中文字浮动栏按钮",
+  buttonsFloatDesc: "勾选控制显隐并调整顺序；需开启「选中文字浮动工具栏」才会显示。",
+  moveUp: "上移",
+  moveDown: "下移",
+  toggleButtonAria: (label) => `显示${label}`,
+  resetSettingsName: "恢复默认设置",
+  resetSettingsDesc: "把全部设置、按钮布局和最近使用颜色恢复为默认值。",
+  resetSettingsButton: "恢复默认设置",
+  commandSetHeading: (level) => `设为${level > 0 ? `标题 ${level}` : "正文"}`,
+  commandApplyTextColor: "应用当前字体颜色",
+  commandApplyHighlightColor: "应用当前高亮颜色",
+  commandToggleCompact: "切换紧凑模式",
+  commandToggleFloating: "切换选中文字浮动工具栏",
 };
 
 const EN: UiStrings = {
@@ -263,7 +326,7 @@ const EN: UiStrings = {
   iconSizeName: "Icon size",
   iconSizeDesc: "Adjust the size of toolbar button icons.",
   compactName: "Compact mode",
-  compactDesc: "Reduce button spacing so more buttons fit on one row.",
+  compactDesc: "Shrink buttons and spacing so more fit on one row.",
   stickyName: "Sticky toolbar",
   stickyDesc: "Keep the toolbar at the top of the editor while scrolling.",
   htmlEnhancedName: "HTML enhanced formatting",
@@ -278,6 +341,38 @@ const EN: UiStrings = {
   remountName: "Remount toolbar",
   remountDesc: "If the toolbar does not appear after switching views, click here to remount it.",
   remountButton: "Remount",
+  followFormattingName: "Follow current formatting",
+  followFormattingDesc:
+    "Sync paragraph style, font size, active button states, and cursor text colors as the cursor moves. When off, the toolbar state updates only after you click a button.",
+  derivedColorTitle: (label, color) => `${label}: cursor ${color}`,
+  noticeFormatLocked: "Format painter locked: apply to as many places as you like. Double-click again or press Esc to exit",
+  settingsPreviewHeading: "Preview & presets",
+  settingsAppearanceHeading: "Appearance",
+  settingsFeaturesHeading: "Features",
+  settingsButtonsHeading: "Button layout",
+  settingsOtherHeading: "Other",
+  previewName: "Toolbar preview",
+  previewDesc: "Live preview generated from the current settings. Not clickable.",
+  presetsName: "Button presets",
+  presetsDesc: "Minimal hides lower-frequency buttons; Full shows every button and turns on more formatting.",
+  presetMinimal: "Minimal",
+  presetStandard: "Standard",
+  presetFull: "Full",
+  buttonsTopName: "Top toolbar buttons",
+  buttonsTopDesc: "Tick to show, drag or use the arrows to reorder. Items marked HTML appear when HTML enhanced formatting is on.",
+  buttonsFloatName: "Selection floating toolbar buttons",
+  buttonsFloatDesc: "Tick to show and reorder. Visible only when the selection floating toolbar is enabled.",
+  moveUp: "Move up",
+  moveDown: "Move down",
+  toggleButtonAria: (label) => `Show ${label}`,
+  resetSettingsName: "Reset to defaults",
+  resetSettingsDesc: "Restore all settings, button layout, and recently used colors to their defaults.",
+  resetSettingsButton: "Reset to defaults",
+  commandSetHeading: (level) => `Set to ${level > 0 ? `Heading ${level}` : "Body"}`,
+  commandApplyTextColor: "Apply current text color",
+  commandApplyHighlightColor: "Apply current highlight color",
+  commandToggleCompact: "Toggle compact mode",
+  commandToggleFloating: "Toggle selection floating toolbar",
 };
 
 /** Obsidian 应用语言（getLanguage 自 1.8.7 起提供，manifest 的 minAppVersion 已同步为 1.8.7）。 */

@@ -272,6 +272,92 @@ export function getHtmlFontSize(editor: Editor): number | null {
   return match ? Math.round(Number(match[1])) : null;
 }
 
+/** 把 #rgb / #rrggbb / rgb() / rgba() 统一成小写 #rrggbb；无法识别返回 null。 */
+export function normalizeHexColor(value: string): string | null {
+  const trimmed = value.trim().toLowerCase();
+  const hexMatch = trimmed.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/);
+  if (hexMatch) {
+    const hex = hexMatch[1];
+    return hex.length === 3 ? `#${hex.split("").map((char) => char + char).join("")}` : `#${hex}`;
+  }
+  const rgbMatch = trimmed.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/);
+  if (rgbMatch) {
+    const channel = (raw: string) => Math.min(255, Math.max(0, Number(raw))).toString(16).padStart(2, "0");
+    return `#${channel(rgbMatch[1])}${channel(rgbMatch[2])}${channel(rgbMatch[3])}`;
+  }
+  return null;
+}
+
+/** 返回包含指定位置的全部 `<span>`（最内层在前），用于逐层向上找颜色。 */
+function findEnclosingHtmlSpans(line: string, from: number, to: number): HtmlSpanRange[] {
+  const tokens = /<span\b[^>]*>|<\/span>/gi;
+  const stack: Array<{ openStart: number; openEnd: number }> = [];
+  const found: HtmlSpanRange[] = [];
+  let match: RegExpExecArray | null;
+  while ((match = tokens.exec(line))) {
+    if (/^<\/span/i.test(match[0])) {
+      const open = stack.pop();
+      if (!open) continue;
+      const closeStart = match.index;
+      const closeEnd = closeStart + match[0].length;
+      if (open.openEnd <= from && to <= closeStart) {
+        found.push({ openStart: open.openStart, openEnd: open.openEnd, closeStart, closeEnd });
+      }
+    } else {
+      stack.push({ openStart: match.index, openEnd: match.index + match[0].length });
+    }
+  }
+  return found.sort((a, b) => b.openStart - a.openStart);
+}
+
+function isInsideMarkToken(line: string, position: number): boolean {
+  const tokens = /<mark\b[^>]*>|<\/mark\s*>/gi;
+  let depth = 0;
+  let match: RegExpExecArray | null;
+  while ((match = tokens.exec(line))) {
+    if (match.index >= position) break;
+    depth = /^<\/mark/i.test(match[0]) ? Math.max(0, depth - 1) : depth + 1;
+  }
+  return depth > 0;
+}
+
+function isInsideMarkdownRange(line: string, position: number, marker: string): boolean {
+  const pattern = new RegExp(`${escapeRegExp(marker)}([\\s\\S]*?)${escapeRegExp(marker)}`, "g");
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(line))) {
+    const start = match.index + marker.length;
+    const end = match.index + match[0].length - marker.length;
+    if (position >= start && position <= end) return true;
+  }
+  return false;
+}
+
+/**
+ * 读取光标所在位置实际生效的字体颜色或背景色（小写 #rrggbb），用于色条跟随光标。
+ * 由内向外检查 `<span style="...">`，背景色再回退到 `<mark>` 与 `==高亮==`（默认亮黄）。
+ */
+export function getHtmlColorAtCursor(editor: Editor, property: "color" | "backgroundColor"): string | null {
+  const cursor = editor.getCursor("from");
+  const line = editor.getLine(cursor.line);
+  const cssProperty = property === "backgroundColor" ? "background-color" : property;
+  for (const span of findEnclosingHtmlSpans(line, cursor.ch, cursor.ch)) {
+    const openingTag = line.slice(span.openStart, span.openEnd);
+    const styleMatch = openingTag.match(/\sstyle\s*=\s*(["'])(.*?)\1/i);
+    if (!styleMatch) continue;
+    const declaration = styleMatch[2]
+      .split(";")
+      .map((item) => item.trim())
+      .find((item) => new RegExp(`^${cssProperty}\\s*:`, "i").test(item));
+    if (!declaration) continue;
+    const color = normalizeHexColor(declaration.slice(declaration.indexOf(":") + 1));
+    if (color) return color;
+  }
+  if (property === "backgroundColor") {
+    if (isInsideMarkToken(line, cursor.ch) || isInsideMarkdownRange(line, cursor.ch, "==")) return "#ffff00";
+  }
+  return null;
+}
+
 export function toggleLinePrefix(editor: Editor, rule: PrefixRule): void {
   const { from, to } = selectedRange(editor);
   const lines: Array<{ lineNumber: number; line: string }> = [];

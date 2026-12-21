@@ -6,11 +6,11 @@ A lightweight, handy editing toolbar for Obsidian. Common formatting actions are
 
 ![DocFlow Toolbar above a formatted note in Obsidian](./images/docflow-toolbar-main.png)
 
-![Font color palette with 60 built-in colors and custom colors](./images/docflow-toolbar-colors.png)
+![Font color palette with 60 built-in colors, recently used colors and custom colors](./images/docflow-toolbar-colors.png)
 
-![Floating toolbar displayed after selecting text](./images/docflow-toolbar-floating.png)
+![Floating toolbar with a caret pointing at the selected text](./images/docflow-toolbar-floating.png)
 
-![DocFlow Toolbar plugin settings](./images/docflow-toolbar-settings.png)
+![DocFlow Toolbar plugin settings with live preview, presets and button layout](./images/docflow-toolbar-settings.png)
 
 ## Features
 
@@ -31,12 +31,16 @@ A lightweight, handy editing toolbar for Obsidian. Common formatting actions are
 
 ### Enhanced HTML formatting
 
-Enable **Enhanced HTML formatting** in the plugin settings to use:
+Enable **HTML enhanced formatting** in the plugin settings to use:
 
 - Font size (same dropdown style as Paragraph style and Font color; shows the current size following the cursor, and the reference size of the body text or heading under the cursor; choose "Default" to clear)
 - Font color with 60 built-in swatches and custom colors; the color bar is synchronized between the top toolbar and the floating toolbar in both directions
 - Highlight / background color with common swatches and custom colors, also synchronized between both toolbars
-- Recently used colors and reset to default
+- **Recently used colors** are saved per palette (text color and highlight are tracked separately) and survive restarts; they are stored in the plugin's `data.json` as plain `#rrggbb` values
+- **Current color ring**: the swatch matching the active color is outlined with the accent color, so you can see at a glance which color is in use
+- **Cursor-follow colors**: when the cursor moves into text that already has a color or highlight, the color bar temporarily shows that actual color (marked with `data-derived` / `is-derived` and a tooltip such as "Text color: cursor #7f274f"), while your own chosen color is restored when you leave the colored text
+- **Custom color** entry is a single round "+" button either way (text color and highlight); "Reset to default" clears the color / highlight
+- Recently used colors, presets, and custom colors are kept in the same palette, with a divider between "Recently used" and the fixed swatches
 
 Enhanced HTML formatting uses `<span style="...">` and native inline HTML tags supported by Obsidian. Outside Obsidian, some Markdown editors may not render these styles fully.
 
@@ -48,13 +52,42 @@ Selections spanning multiple lines or paragraphs are split per line so each line
 2. Select the target text, then click **Format Painter** again.
 3. Press `Esc` to cancel.
 
+**Double-click Format Painter to lock it**: after locking, select each target and click once to keep painting as many places as you like; the button shows a locked (double-ring) state. Double-click it again, click it with no selection, or press `Esc` to exit.
+
 Format Painter copies bold, italic, strikethrough, highlight, inline code, underline, superscript/subscript, font color, font size and background color, as well as paragraph formats such as headings, lists, to-dos and blockquotes.
 
 ### Floating toolbar for selected text
 
-After you select text, a floating toolbar appears above the selection, and moves below it when space is tight. It supports bold, italic, underline, font color, highlight / background color, insert link, insert wikilink, format painter and clear formatting.
+After you select text, a floating toolbar appears above the selection, and moves below it when space is tight. A small caret points at the selection and flips with the toolbar (pointing down when the bar is above, up when the bar is below). It supports bold, italic, underline, font color, highlight / background color, insert link, insert wikilink, format painter and clear formatting.
 
-You can turn off the **Floating toolbar for selected text** in the plugin settings.
+When the window is narrow or the toolbar is too wide for the available space, the remaining buttons collapse into a **⋯** (More) button inside the floating toolbar instead of being clipped; the menu opens on the opposite side if needed.
+
+You can turn off the **Selection floating toolbar** in the plugin settings.
+
+### Button layout and presets
+
+In **Settings → DocFlow Toolbar → Button layout**:
+
+- **Top toolbar buttons** and **Selection floating toolbar buttons** each have their own list; tick a checkbox to show or hide a button, and drag the row handle (or use the up / down arrow buttons) to reorder. Buttons marked **HTML** only appear when HTML enhanced formatting is on.
+- The top toolbar, its "More" menu and the floating toolbar share one configuration, so changes apply everywhere immediately.
+- Three presets are available: **Minimal** (hides lower-frequency buttons), **Standard** (the default layout) and **Full** (shows every button and turns on more formatting).
+- **Reset to defaults** restores all settings, the button layout and recently used colors.
+
+### Commands and hotkeys
+
+Common actions are registered as Obsidian commands, so you can bind any of them in **Settings → Hotkeys** (search for "DocFlow"):
+
+- Undo / Redo, Bold, Italic, Underline, Strikethrough, Highlight, Inline code, Superscript, Subscript, Clear formatting, Format painter, etc.
+- Paragraph / Heading 1–6, Bulleted list, Numbered list, Checklist, Blockquote, Insert link, Insert wikilink, Insert footnote, Toggle comment, Remove link
+- Text color: apply current text color; Highlight: apply current highlight color; Remove HTML text styles
+- Toggle compact mode; Toggle selection floating toolbar
+
+When a command already has a hotkey bound, the tooltip of the matching toolbar button shows it, e.g. "Bold (Ctrl+Shift+B)". The hints refresh after you change hotkeys.
+
+### Keyboard operation
+
+- **Dropdowns** (Paragraph style, Font size, and the color palettes): press `Enter` / `Space` to open, `↑` / `↓` to move, `Home` / `End` to jump to the first / last item, `Enter` to choose, `Esc` to close and return focus to the trigger.
+- **Color palettes**: when opened from the keyboard, focus starts on the current swatch; arrow keys move within the same grid section (Recently used and fixed swatches do not cross over) and skip disabled items.
 
 ### Interface language
 
@@ -62,7 +95,7 @@ The toolbar, menus, notices and settings page follow Obsidian's interface langua
 
 ### Appearance
 
-The toolbar uses a compact pill-style look: a rounded card with soft shadow, every toolbar icon has its own rounded bottom frame with a thin border, dropdowns use rounded chips, the active state is a solid accent-colored pill, and clear-formatting buttons use red icons. Every color comes from Obsidian's theme variables (`--background-secondary`, `--background-modifier-border`, `--text-normal`, `--interactive-accent`, `--color-red`, theme shadows, …), so switching between light and dark themes, changing **Settings → Appearance → Accent color**, or using a third-party community theme updates the toolbar, dropdown menus, color palettes, "More" menu and the floating selection toolbar automatically.
+The toolbar uses a compact pill-style look: a rounded card with soft shadow, every toolbar icon has its own rounded bottom frame with a thin border, dropdowns (Paragraph style, Font size) use light text chips that are lighter than the icon frames, and open with accent-colored text and a thin accent border instead of a solid gray block, the active state is a solid accent-colored pill, and clear-formatting buttons use red icons. Buttons are grouped with a little extra breathing room between groups (no divider lines). Every color comes from Obsidian's theme variables (`--background-secondary`, `--background-modifier-border`, `--text-normal`, `--interactive-accent`, `--color-red`, theme shadows, …), so switching between light and dark themes, changing **Settings → Appearance → Accent color**, or using a third-party community theme updates the toolbar, dropdown menus, color palettes, "More" menu and the floating selection toolbar automatically. On touch devices (`pointer: coarse`) buttons and dropdown triggers grow to 36px for easier tapping.
 
 ## Installation
 
@@ -81,19 +114,29 @@ Once the plugin is approved in the directory, search for `DocFlow Toolbar` in **
 
 ## Settings
 
-- **Enhanced HTML formatting**: enable font size, font color and background color.
-- **Floating toolbar for selected text**: show quick formatting tools when text is selected.
-- **Show more formatting**: show entries such as code block, callout, horizontal rule, list indentation, superscript/subscript, date & time, footnote, comment and remove link.
-- **Icon size**: adjust toolbar icon size.
-- **Compact mode**: reduce button size and spacing.
-- **Sticky toolbar**: keep the toolbar pinned at the top while scrolling the document.
-- **Follow current formatting**: synchronize button states with the cursor position.
+The settings page is grouped into five sections:
+
+- **Preview & presets**
+  - **Toolbar preview**: a live, non-clickable preview of the toolbar that updates as you change settings (icon size, compact mode, HTML formatting, button visibility and order, etc.).
+  - **Button presets**: Minimal / Standard / Full.
+- **Appearance**
+  - **Icon size**: adjust toolbar icon size.
+  - **Compact mode**: shrink buttons and spacing so more fit on one row.
+  - **Sticky toolbar**: keep the toolbar pinned at the top while scrolling the document.
+- **Features**
+  - **HTML enhanced formatting**: enable font size, font color and background color.
+  - **Selection floating toolbar**: show quick formatting tools when text is selected.
+  - **Show more formatting**: show entries such as code block, callout, horizontal rule, list indentation, superscript/subscript, date & time, footnote, comment and remove link.
+  - **Follow current formatting**: synchronize button states, font size and cursor colors with the cursor position.
+- **Button layout**: Top toolbar buttons / Selection floating toolbar buttons (drag to reorder, tick to show).
+- **Other**: Remount toolbar; Reset to defaults.
 
 ## Development
 
 ```bash
 npm install
 npm run typecheck
+npm run lint
 npm run build
 ```
 
@@ -102,6 +145,17 @@ Build output goes to `dist/`:
 - `main.js`
 - `styles.css`
 - `manifest.json`
+
+Tests are plain Node scripts (no test framework needed); run them after building:
+
+```bash
+node test-bold.cjs
+node test-multiline-format.cjs
+node test-footnote-comment.cjs
+node test-inline-span.cjs
+node test-color-cursor.cjs
+node test-settings.cjs
+```
 
 ## Privacy
 
@@ -121,15 +175,21 @@ DocFlow Toolbar does not collect, upload or analyze any note content. All format
 
 **基础格式**：撤销与重做；正文与 1–6 级标题；加粗、斜体、下划线、删除线；高亮与行内代码；无序列表、有序列表、待办事项与引用；链接、双链、附件与表格；代码块、提示框与分割线；上标与下标；脚注（自动编号并在文末生成对应定义）；注释（`%%...%%`，可切换显示/隐藏）；插入当前日期与时间；移除链接并保留显示文字。
 
-**HTML 增强格式**（需在插件设置中开启）：字号（下拉样式与段落样式、字体颜色一致，随光标同步显示当前字号，选「默认」可清除）；字体颜色（内置 60 色色板与自定义颜色，顶栏与悬浮气泡的色条双向联动）；高亮与背景颜色（常用色板与自定义颜色，同样双向联动）；最近使用颜色与恢复默认颜色。使用 Obsidian 支持的 `<span style="...">` 和原生 HTML 行内标签，离开 Obsidian 后部分 Markdown 编辑器可能无法完整显示。跨行或多段选区会自动按行拆分样式，标题、引用和列表前缀不会被包进样式标签。
+**HTML 增强格式**（需在插件设置中开启）：字号（下拉样式与段落样式、字体颜色一致，随光标同步显示当前字号，选「默认」可清除）；字体颜色（内置 60 色色板与自定义颜色，顶栏与浮动栏的色条双向联动）；高亮与背景颜色（常用色板与自定义颜色，同样双向联动）；**最近使用颜色**按色板分别保存（字体色与高亮色互不干扰），重启后仍保留（写入插件 `data.json`，仅存 `#rrggbb`）；**当前色选中环**：与当前颜色一致的色块带强调色描边，一眼看出正在用什么色；**光标颜色跟随**：光标停在已有颜色/高亮的文字里时，色条临时显示该处实际颜色（带 `is-derived` 标记与「字体颜色：光标处 #7f274f」类提示），离开后恢复你原本选的颜色；**自定义颜色**统一为圆形「＋」入口（字体色与高亮一致），「恢复默认」清除颜色/高亮；「最近使用」与固定色块之间有分隔线。使用 Obsidian 支持的 `<span style="...">` 和原生 HTML 行内标签，离开 Obsidian 后部分 Markdown 编辑器可能无法完整显示。跨行或多段选区会自动按行拆分样式，标题、引用和列表前缀不会被包进样式标签。
 
-**格式刷**：选中带格式的文字 → 点击格式刷 → 选中目标文字 → 再次点击格式刷；按 `Esc` 取消。支持加粗、斜体、删除线、高亮、行内代码、下划线、上下标、字体颜色、字号、背景色，以及标题、列表、待办和引用等段落格式。
+**格式刷**：选中带格式的文字 → 点击格式刷 → 选中目标文字 → 再次点击格式刷；按 `Esc` 取消。**双击格式刷可锁定**：锁定后每选中一处目标点一次就连续刷一处，按钮显示锁定双环状态；再次双击、无选区时单击或按 `Esc` 退出。支持加粗、斜体、删除线、高亮、行内代码、下划线、上下标、字体颜色、字号、背景色，以及标题、列表、待办和引用等段落格式。
 
-**选中文字浮动工具栏**：选中文字后出现在选区上方，空间不足时移到下方；支持加粗、斜体、下划线、字体颜色、高亮/背景颜色、插入链接、插入双链、格式刷和清除格式。可在设置中关闭。
+**选中文字浮动工具栏**：选中文字后出现在选区上方，空间不足时移到下方；带指向选区的小尖角，随位置上下翻转（栏在上方尖角朝下，在下方尖角朝上）。支持加粗、斜体、下划线、字体颜色、高亮/背景颜色、插入链接、插入双链、格式刷和清除格式。窗口较窄或按钮放不下时，放不下的按钮自动收进栏内的 **⋯**（更多）菜单而不是被裁切，菜单会自动选择朝上或朝下展开。可在设置中关闭。
+
+**按钮布局与预设**（设置 → DocFlow Toolbar → 按钮布局）：顶栏按钮与选中文字浮动栏按钮各有列表，勾选显示/隐藏，拖动行首手柄或用上下箭头调整顺序，标注 **HTML** 的按钮仅在开启 HTML 增强格式时出现；顶栏、「更多」菜单与浮动栏共用同一份配置，改动立即在所有位置生效。提供三个预设：**精简**（隐藏使用频率较低的按钮）、**标准**（默认布局）、**完整**（显示全部按钮并打开「显示更多格式」）。另有**恢复默认设置**，把设置、按钮布局和最近使用颜色一并还原。
+
+**命令与快捷键**：常用操作都注册为 Obsidian 命令，可在「设置 → 快捷键」搜索 `DocFlow` 绑定，包括撤销/重做、加粗/斜体/下划线/删除线/高亮/行内代码/上下标/清除格式/格式刷、正文与 1–6 级标题、各类列表与引用、插入链接/双链/脚注、切换注释、移除链接、应用当前字体颜色、应用当前高亮颜色、移除 HTML 文字样式、切换紧凑模式、切换选中文字浮动工具栏。某命令已绑定快捷键时，对应按钮的悬停提示会显示该按键（如 `加粗 (Ctrl+Shift+B)`），修改快捷键后提示随之刷新。
+
+**键盘操作**：段落样式、字号与各色板下拉支持 `Enter` / `空格` 打开、`↑` / `↓` 移动、`Home` / `End` 跳到首尾、`Enter` 选择、`Esc` 关闭并把焦点还给触发按钮。色板从键盘打开时焦点先落在当前色块上，方向键只在同一组色块内移动（「最近使用」与固定色块互不串位），并自动跳过不可用项。
 
 **界面语言**：工具栏、菜单、提示和设置页会自动跟随 Obsidian 的界面语言：Obsidian 使用中文时显示中文，其余语言显示英文。
 
-**外观主题**：工具栏采用紧凑的胶囊风格——圆角卡片配柔和阴影，每个图标都带独立的圆角底框与 1px 细边框，下拉为圆角灰筹码，选中态是实心强调色胶囊，清理类按钮用红色图标。所有颜色都取自 Obsidian 的主题变量（`--background-secondary`、`--background-modifier-border`、`--text-normal`、`--interactive-accent`、`--color-red`、主题阴影等），因此切换浅色 / 深色主题、修改「设置 → 外观 → 强调色」或使用第三方社区主题时，顶栏、下拉菜单、色板、「更多」菜单与浮动工具栏都会自动跟随。
+**外观主题**：工具栏采用紧凑的胶囊风格——圆角卡片配柔和阴影，每个图标都带独立的圆角底框与细边框；段落样式、字号下拉是比图标底框更轻的文字筹码，打开时用强调色文字加细强调色边框，而不是整块变灰；选中态是实心强调色胶囊，清理类按钮用红色图标；按钮分组之间留出空白（不再画分隔线）。所有颜色都取自 Obsidian 的主题变量（`--background-secondary`、`--background-modifier-border`、`--text-normal`、`--interactive-accent`、`--color-red`、主题阴影等），因此切换浅色 / 深色主题、修改「设置 → 外观 → 强调色」或使用第三方社区主题时，顶栏、下拉菜单、色板、「更多」菜单与浮动工具栏都会自动跟随。触屏设备（`pointer: coarse`）上按钮与下拉触发器放大到 36px，更好点按。
 
 ### 安装
 
@@ -140,17 +200,35 @@ DocFlow Toolbar does not collect, upload or analyze any note content. All format
 
 ### 设置
 
-HTML 增强格式、选中文字浮动工具栏、显示更多格式、图标大小、紧凑模式、工具栏吸顶、跟随当前格式更新。
+设置页分为五个分组：
+
+- **预览与预设**：工具栏预览（按当前设置实时生成、不可点击，随图标大小/紧凑模式/HTML 格式/按钮显隐与顺序即时变化）；按钮预设（精简 / 标准 / 完整）。
+- **外观**：图标大小、紧凑模式（缩小按钮尺寸与间距，让更多按钮在一行内显示）、顶部吸顶。
+- **功能**：HTML 增强格式、选中文字浮动工具栏、显示更多格式、跟随当前格式更新（光标移动时同步段落样式、字号、按钮状态与光标处颜色）。
+- **按钮布局**：顶栏按钮、选中文字浮动栏按钮（拖动或箭头排序，勾选控制显隐）。
+- **其他**：重新挂载工具栏、恢复默认设置。
 
 ### 开发
 
 ```bash
 npm install
 npm run typecheck
+npm run lint
 npm run build
 ```
 
 构建产物输出到 `dist/`：`main.js`、`styles.css`、`manifest.json`。
+
+测试为纯 Node 脚本（无需测试框架），构建后运行：
+
+```bash
+node test-bold.cjs
+node test-multiline-format.cjs
+node test-footnote-comment.cjs
+node test-inline-span.cjs
+node test-color-cursor.cjs
+node test-settings.cjs
+```
 
 ### 隐私
 
