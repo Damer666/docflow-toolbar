@@ -11,6 +11,7 @@ import {
   clearHtmlTextStyle,
   clearHtmlTextStyleProperty,
   getHeadingLevel,
+  getHistoryAvailability,
   getHtmlColorAtCursor,
   getHtmlFontSize,
   type CopiedTextFormat,
@@ -509,8 +510,23 @@ export class EditorToolbar {
       });
     }
     this.syncFormatPainterState();
+    this.syncHistoryButtons(editor);
     this.updateFloatingToolbar();
     if (force) this.refreshHotkeyHints();
+  }
+
+  /** 撤销 / 重做没有可用历史时置灰按钮（不依赖「跟随当前格式更新」开关）。 */
+  private syncHistoryButtons(editor: Editor): void {
+    const { canUndo, canRedo } = getHistoryAvailability(editor);
+    this.setHistoryButtonDisabled("undo", !canUndo);
+    this.setHistoryButtonDisabled("redo", !canRedo);
+  }
+
+  private setHistoryButtonDisabled(id: "undo" | "redo", disabled: boolean): void {
+    const button = this.buttons.get(id);
+    if (!button || button.disabled === disabled) return;
+    button.disabled = disabled;
+    button.setAttribute("aria-disabled", String(disabled));
   }
 
   private buildHistoryGroup(root: HTMLElement): void {

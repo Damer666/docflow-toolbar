@@ -20,6 +20,8 @@ export interface SettingsUiContext {
   commit(patch: Partial<DocToolbarSettings>): Promise<void>;
   /** 应用按钮预设（整页重绘设置面板）。 */
   applyPreset(preset: ButtonPreset): Promise<void>;
+  /** 只恢复默认按钮布局（整页重绘设置面板）。 */
+  resetButtons(): Promise<void>;
   /** 恢复默认设置（整页重绘设置面板）。 */
   resetAll(): Promise<void>;
   remountToolbar(): void;
@@ -375,6 +377,17 @@ export function attachRemount(setting: Setting, ctx: SettingsUiContext): void {
   setting.setName(t.remountName).setDesc(t.remountDesc);
   setting.addButton((button) =>
     button.setButtonText(t.remountButton).onClick(() => ctx.remountToolbar()),
+  );
+}
+
+/** 设置页：只恢复默认按钮布局（不动其他设置与颜色）。 */
+export function attachResetButtons(setting: Setting, ctx: SettingsUiContext): void {
+  const t = ctx.t;
+  setting.setName(t.resetButtonsName).setDesc(t.resetButtonsDesc);
+  setting.addButton((button) =>
+    button.setButtonText(t.resetButtonsButton).onClick(() => {
+      void ctx.resetButtons();
+    }),
   );
 }
 

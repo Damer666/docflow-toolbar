@@ -29,6 +29,7 @@ import {
 } from "./formatting";
 import { getStrings } from "./i18n";
 import {
+  defaultButtonPrefs,
   makeDefaultSettings,
   normalizeSettings,
   presetButtonPrefs,
@@ -40,6 +41,7 @@ import {
   attachPreview,
   attachRemount,
   attachReset,
+  attachResetButtons,
   buildPreview,
   type SettingsUiContext,
 } from "./settings-ui";
@@ -102,6 +104,12 @@ export default class DocToolbarPlugin extends Plugin {
   applyPreset(preset: ButtonPreset): Promise<void> | void {
     this.settings.buttons = presetButtonPrefs(preset);
     if (preset === "full") this.settings.showAdvanced = true;
+    return this.saveSettings();
+  }
+
+  /** 只恢复默认按钮布局，保留其余设置与最近使用颜色。 */
+  resetButtonLayout(): Promise<void> | void {
+    this.settings.buttons = defaultButtonPrefs();
     return this.saveSettings();
   }
 
@@ -298,6 +306,10 @@ class DocToolbarSettingTab extends PluginSettingTab {
         await this.plugin.applyPreset(preset);
         this.rerender();
       },
+      resetButtons: async () => {
+        await this.plugin.resetButtonLayout();
+        this.rerender();
+      },
       resetAll: async () => {
         await this.plugin.resetSettings();
         this.rerender();
@@ -402,6 +414,11 @@ class DocToolbarSettingTab extends PluginSettingTab {
             desc: t.buttonsFloatDesc,
             render: (setting) => attachButtonEditor(setting, this.ctx, "float"),
           },
+          {
+            name: t.resetButtonsName,
+            desc: t.resetButtonsDesc,
+            render: (setting) => attachResetButtons(setting, this.ctx),
+          },
         ],
       },
       {
@@ -454,6 +471,7 @@ class DocToolbarSettingTab extends PluginSettingTab {
     new Setting(containerEl).setName(t.settingsButtonsHeading).setHeading();
     attachButtonEditor(new Setting(containerEl), this.ctx, "top");
     attachButtonEditor(new Setting(containerEl), this.ctx, "float");
+    attachResetButtons(new Setting(containerEl), this.ctx);
 
     new Setting(containerEl).setName(t.settingsOtherHeading).setHeading();
     attachRemount(new Setting(containerEl), this.ctx);

@@ -113,6 +113,9 @@ export interface UiStrings {
   moveUp: string;
   moveDown: string;
   toggleButtonAria: (label: string) => string;
+  resetButtonsName: string;
+  resetButtonsDesc: string;
+  resetButtonsButton: string;
   resetSettingsName: string;
   resetSettingsDesc: string;
   resetSettingsButton: string;
@@ -238,6 +241,9 @@ const ZH: UiStrings = {
   moveUp: "上移",
   moveDown: "下移",
   toggleButtonAria: (label) => `显示${label}`,
+  resetButtonsName: "恢复默认按钮布局",
+  resetButtonsDesc: "只把顶栏和浮动栏的按钮显隐与顺序恢复为默认，不影响其他设置和颜色。",
+  resetButtonsButton: "恢复默认按钮布局",
   resetSettingsName: "恢复默认设置",
   resetSettingsDesc: "把全部设置、按钮布局和最近使用颜色恢复为默认值。",
   resetSettingsButton: "恢复默认设置",
@@ -365,6 +371,9 @@ const EN: UiStrings = {
   moveUp: "Move up",
   moveDown: "Move down",
   toggleButtonAria: (label) => `Show ${label}`,
+  resetButtonsName: "Reset button layout",
+  resetButtonsDesc: "Restore default visibility and order for the top and floating toolbars only. Other settings and colors are kept.",
+  resetButtonsButton: "Reset button layout",
   resetSettingsName: "Reset to defaults",
   resetSettingsDesc: "Restore all settings, button layout, and recently used colors to their defaults.",
   resetSettingsButton: "Reset to defaults",

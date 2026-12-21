@@ -1861,3 +1861,36 @@ export function clearFormatting(editor: Editor): void {
     editor.setCursor({ line: from.line, ch: Math.min(from.ch, cleaned.length) });
   }
 }
+
+export interface HistoryAvailability {
+  canUndo: boolean;
+  canRedo: boolean;
+}
+
+interface HistoryStateLike {
+  done?: unknown;
+  undone?: unknown;
+}
+
+/**
+ * 读取编辑器撤销 / 重做栈是否非空，用于置灰顶栏的撤销、重做按钮。
+ * 通过 CodeMirror 6 编辑器视图的状态槽读取历史状态（done / undone 数组）；
+ * 读不到时（内部结构变化或非 CM 编辑器）返回都可用，避免误置灰。
+ */
+export function getHistoryAvailability(editor: Editor): HistoryAvailability {
+  try {
+    const values = (editor as unknown as { cm?: { state?: { values?: unknown } } })?.cm?.state?.values;
+    if (Array.isArray(values)) {
+      for (const entry of values) {
+        if (!entry || typeof entry !== "object") continue;
+        const history = entry as HistoryStateLike;
+        if (Array.isArray(history.done) && Array.isArray(history.undone)) {
+          return { canUndo: history.done.length > 0, canRedo: history.undone.length > 0 };
+        }
+      }
+    }
+  } catch {
+    // 忽略：读不到历史状态时按都可用处理
+  }
+  return { canUndo: true, canRedo: true };
+}

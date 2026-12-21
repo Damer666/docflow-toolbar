@@ -89,5 +89,13 @@ ok("visible excludes html-only when off", !vis2.includes("size") && !vis2.includ
 eq("top ids unique", new Set(S.TOP_BUTTONS.map((i) => i.id)).size, S.TOP_BUTTONS.length);
 eq("float ids unique", new Set(S.FLOAT_BUTTONS.map((i) => i.id)).size, S.FLOAT_BUTTONS.length);
 
+// 单独重置按钮布局：defaultButtonPrefs 每次返回全新副本，不共享引用
+const resetA = S.defaultButtonPrefs();
+resetA.topHidden.push("bold");
+resetA.topOrder.reverse();
+const resetB = S.defaultButtonPrefs();
+ok("defaultButtonPrefs fresh copy", !resetB.topHidden.includes("bold"));
+eq("defaultButtonPrefs order intact", resetB.topOrder, S.TOP_BUTTONS.map((i) => i.id));
+
 console.log(`test-settings: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
