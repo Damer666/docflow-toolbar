@@ -95,7 +95,7 @@ The toolbar, menus, notices and settings page follow Obsidian's interface langua
 
 ### Appearance
 
-The toolbar uses a compact pill-style look: a rounded card with soft shadow, every toolbar icon has its own rounded bottom frame with a thin border, dropdowns (Paragraph style, Font size) use light text chips that are lighter than the icon frames, and open with accent-colored text and a thin accent border instead of a solid gray block, the active state is a solid accent-colored pill, and clear-formatting buttons use red icons. Buttons are grouped with a little extra breathing room between groups (no divider lines). Every color comes from Obsidian's theme variables (`--background-secondary`, `--background-modifier-border`, `--text-normal`, `--interactive-accent`, `--color-red`, theme shadows, …), so switching between light and dark themes, changing **Settings → Appearance → Accent color**, or using a third-party community theme updates the toolbar, dropdown menus, color palettes, "More" menu and the floating selection toolbar automatically. On touch devices (`pointer: coarse`) buttons and dropdown triggers grow to 36px for easier tapping.
+The toolbar uses a compact pill-style look: the top toolbar sits on a transparent background (no card fill, border or shadow), so every toolbar icon's own rounded bottom frame with a thin border stands out clearly against the note, dropdowns (Paragraph style, Font size) use light text chips that are lighter than the icon frames, and open with accent-colored text and a thin accent border instead of a solid gray block, the active state is a solid accent-colored pill, and clear-formatting buttons use red icons. Buttons are grouped with a little extra breathing room between groups (no divider lines). The default icon size is 15px. Every color comes from Obsidian's theme variables (`--background-secondary`, `--background-modifier-border`, `--text-normal`, `--interactive-accent`, `--color-red`, theme shadows, …), so switching between light and dark themes, changing **Settings → Appearance → Accent color**, or using a third-party community theme updates the toolbar, dropdown menus, color palettes, "More" menu and the floating selection toolbar automatically. On touch devices (`pointer: coarse`) buttons and dropdown triggers grow to 36px for easier tapping.
 
 ## Installation
 
@@ -120,7 +120,7 @@ The settings page is grouped into five sections:
   - **Toolbar preview**: a live, non-clickable preview of the toolbar that updates as you change settings (icon size, compact mode, HTML formatting, button visibility and order, etc.).
   - **Button presets**: Minimal / Standard / Full.
 - **Appearance**
-  - **Icon size**: adjust toolbar icon size.
+  - **Icon size**: adjust toolbar icon size (default 15px).
   - **Compact mode**: shrink buttons and spacing so more fit on one row.
   - **Sticky toolbar**: keep the toolbar pinned at the top while scrolling the document.
 - **Features**
@@ -189,7 +189,7 @@ DocFlow Toolbar does not collect, upload or analyze any note content. All format
 
 **界面语言**：工具栏、菜单、提示和设置页会自动跟随 Obsidian 的界面语言：Obsidian 使用中文时显示中文，其余语言显示英文。
 
-**外观主题**：工具栏采用紧凑的胶囊风格——圆角卡片配柔和阴影，每个图标都带独立的圆角底框与细边框；段落样式、字号下拉是比图标底框更轻的文字筹码，打开时用强调色文字加细强调色边框，而不是整块变灰；选中态是实心强调色胶囊，清理类按钮用红色图标；按钮分组之间留出空白（不再画分隔线）。所有颜色都取自 Obsidian 的主题变量（`--background-secondary`、`--background-modifier-border`、`--text-normal`、`--interactive-accent`、`--color-red`、主题阴影等），因此切换浅色 / 深色主题、修改「设置 → 外观 → 强调色」或使用第三方社区主题时，顶栏、下拉菜单、色板、「更多」菜单与浮动工具栏都会自动跟随。触屏设备（`pointer: coarse`）上按钮与下拉触发器放大到 36px，更好点按。
+**外观主题**：工具栏采用紧凑的胶囊风格——顶栏为透明底色（不画卡片底色、边框和阴影），每个图标的独立圆角底框（带细边框）直接衬在笔记背景上，层次更分明；段落样式、字号下拉是比图标底框更轻的文字筹码，打开时用强调色文字加细强调色边框，而不是整块变灰；选中态是实心强调色胶囊，清理类按钮用红色图标；按钮分组之间留出空白（不再画分隔线）。图标默认 15px。所有颜色都取自 Obsidian 的主题变量（`--background-secondary`、`--background-modifier-border`、`--text-normal`、`--interactive-accent`、`--color-red`、主题阴影等），因此切换浅色 / 深色主题、修改「设置 → 外观 → 强调色」或使用第三方社区主题时，顶栏、下拉菜单、色板、「更多」菜单与浮动工具栏都会自动跟随。触屏设备（`pointer: coarse`）上按钮与下拉触发器放大到 36px，更好点按。
 
 ### 安装
 
@@ -203,7 +203,7 @@ DocFlow Toolbar does not collect, upload or analyze any note content. All format
 设置页分为五个分组：
 
 - **预览与预设**：工具栏预览（按当前设置实时生成、不可点击，随图标大小/紧凑模式/HTML 格式/按钮显隐与顺序即时变化）；按钮预设（精简 / 标准 / 完整）。
-- **外观**：图标大小、紧凑模式（缩小按钮尺寸与间距，让更多按钮在一行内显示）、顶部吸顶。
+- **外观**：图标大小（默认 15px）、紧凑模式（缩小按钮尺寸与间距，让更多按钮在一行内显示）、顶部吸顶。
 - **功能**：HTML 增强格式、选中文字浮动工具栏、显示更多格式、跟随当前格式更新（光标移动时同步段落样式、字号、按钮状态与光标处颜色）。
 - **按钮布局**：顶栏按钮、选中文字浮动栏按钮（拖动或箭头排序，勾选控制显隐）。
 - **其他**：重新挂载工具栏、恢复默认设置。

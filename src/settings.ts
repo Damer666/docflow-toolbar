@@ -173,7 +173,7 @@ export function normalizeRecentColors(raw: unknown): Record<ColorChannel, string
 
 export function makeDefaultSettings(): DocToolbarSettings {
   return {
-    iconSize: 16,
+    iconSize: 15,
     compact: false,
     sticky: true,
     showAdvanced: true,

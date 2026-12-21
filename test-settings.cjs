@@ -22,14 +22,14 @@ function ok(name, cond) { if (cond) pass++; else { fail++; console.error("FAIL:"
 
 // 默认设置
 const d = S.makeDefaultSettings();
-eq("defaults", [d.iconSize, d.compact, d.sticky, d.showAdvanced, d.htmlEnhanced, d.selectionToolbar, d.followFormatting], [16, false, true, true, false, true, true]);
+eq("defaults", [d.iconSize, d.compact, d.sticky, d.showAdvanced, d.htmlEnhanced, d.selectionToolbar, d.followFormatting], [15, false, true, true, false, true, true]);
 eq("default top count", d.buttons.topOrder.length, S.TOP_BUTTONS.length);
 eq("default float count", d.buttons.floatOrder.length, S.FLOAT_BUTTONS.length);
 eq("default no hidden", [d.buttons.topHidden.length, d.buttons.floatHidden.length], [0, 0]);
 
 // 规范化：空 / 非法
 eq("normalize null == defaults", S.normalizeSettings(null), d);
-eq("normalize garbage iconSize", S.normalizeSettings({ iconSize: "big" }).iconSize, 16);
+eq("normalize garbage iconSize", S.normalizeSettings({ iconSize: "big" }).iconSize, 15);
 eq("clamp low", S.normalizeSettings({ iconSize: 2 }).iconSize, 14);
 eq("clamp high", S.normalizeSettings({ iconSize: 99 }).iconSize, 24);
 eq("round", S.normalizeSettings({ iconSize: 17.6 }).iconSize, 18);
