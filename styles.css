@@ -8,6 +8,8 @@
 .docflow-preview-toolbar {
   --docflow-icon-size: 15px;
   --docflow-accent: var(--interactive-accent);
+  /* 浅色/深色主题下都可读的强调色文字（深色主题里比 interactive-accent 更亮，悬停图标不显暗） */
+  --docflow-accent-text: var(--text-accent);
   --docflow-danger: var(--color-red);
   --docflow-surface: var(--background-secondary);
   --docflow-border: var(--background-modifier-border);
@@ -15,11 +17,14 @@
   --docflow-text: var(--text-normal);
   --docflow-muted: var(--text-muted);
   --docflow-chip: color-mix(in srgb, var(--background-modifier-hover) 65%, var(--background-secondary));
-  --docflow-chip-hover: color-mix(in srgb, var(--background-modifier-hover) 90%, var(--background-secondary));
+  /* 悬停用强调色浅染底 + 强调色图标/细边，比单纯加深灰色更明显，也与激活态呼应 */
+  --docflow-chip-hover: color-mix(in srgb, var(--interactive-accent) 16%, var(--background-secondary));
   --docflow-chip-soft: color-mix(in srgb, var(--background-modifier-hover) 42%, var(--background-secondary));
-  --docflow-chip-soft-hover: color-mix(in srgb, var(--background-modifier-hover) 70%, var(--background-secondary));
+  --docflow-chip-soft-hover: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary));
   --docflow-chip-border: color-mix(in srgb, var(--text-normal) 12%, transparent);
-  --docflow-chip-border-hover: color-mix(in srgb, var(--text-normal) 20%, transparent);
+  --docflow-chip-border-hover: color-mix(in srgb, var(--interactive-accent) 46%, transparent);
+  --docflow-danger-hover-bg: color-mix(in srgb, var(--docflow-danger) 14%, transparent);
+  --docflow-danger-hover-border: color-mix(in srgb, var(--docflow-danger) 46%, transparent);
   --docflow-accent-soft: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary));
   --docflow-accent-border: color-mix(in srgb, var(--interactive-accent) 55%, transparent);
   --docflow-hover: var(--background-modifier-hover);
@@ -31,7 +36,7 @@
   --docflow-shadow-floating: var(--shadow-l);
   --docflow-shadow-popup: var(--shadow-l);
   /* 顶栏轻悬浮玻璃：比按钮底框更淡的底色 + 更浅的细边，层次为 笔记底 < 工具栏 < 按钮 */
-  --docflow-frame-surface: color-mix(in srgb, var(--background-secondary) 72%, transparent);
+  --docflow-frame-surface: color-mix(in srgb, var(--background-secondary) 52%, transparent);
   --docflow-frame-border: color-mix(in srgb, var(--text-normal) 9%, transparent);
 }
 
@@ -68,7 +73,7 @@
 
 /* ══════════════ 选中文字浮动胶囊 ══════════════ */
 .docflow-floating-toolbar {
-  --docflow-surface: color-mix(in srgb, var(--background-secondary) 94%, transparent);
+  --docflow-surface: var(--docflow-frame-surface);
   position: fixed;
   z-index: 60;
   display: flex;
@@ -77,7 +82,7 @@
   width: max-content;
   max-width: calc(100vw - 16px);
   padding: 5px;
-  border: 1px solid var(--docflow-border);
+  border: 1px solid var(--docflow-frame-border);
   border-radius: 12px;
   background: var(--docflow-surface);
   box-shadow: var(--docflow-shadow-floating);
@@ -153,7 +158,7 @@
 :is(.docflow-toolbar, .docflow-floating-toolbar) summary.docflow-toolbar-button:active {
   background-color: var(--docflow-chip-hover);
   box-shadow: inset 0 0 0 1px var(--docflow-chip-border-hover);
-  color: var(--docflow-text);
+  color: var(--docflow-accent-text);
 }
 
 /* 激活态：实心强调色胶囊（跟随主题强调色），文字用主题 on-accent 色，去掉细边框 */
@@ -178,7 +183,8 @@
 :is(.docflow-toolbar, .docflow-floating-toolbar) button.docflow-toolbar-button[data-command="clear-html-style"]:active,
 :is(.docflow-toolbar, .docflow-floating-toolbar) button.docflow-toolbar-button[data-command="floating-clear"]:active {
   color: var(--docflow-danger);
-  background-color: color-mix(in srgb, var(--docflow-danger) 12%, transparent);
+  background-color: var(--docflow-danger-hover-bg);
+  box-shadow: inset 0 0 0 1px var(--docflow-danger-hover-border);
 }
 
 /* 不可用状态（如没有可撤销 / 可重做的历史）：置灰、不响应悬停 */
@@ -294,18 +300,22 @@
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control button.docflow-heading-trigger:hover {
   background-color: var(--docflow-chip-soft-hover);
   box-shadow: inset 0 0 0 1px var(--docflow-chip-border-hover);
-  color: var(--docflow-text);
+  color: var(--docflow-accent-text);
+}
+
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control button.docflow-heading-trigger:hover .docflow-dropdown-arrow {
+  color: var(--docflow-accent-text);
 }
 
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control.is-open button.docflow-heading-trigger,
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control.is-open button.docflow-heading-trigger:hover {
   background-color: var(--docflow-accent-soft);
   box-shadow: inset 0 0 0 1px var(--docflow-accent-border);
-  color: var(--docflow-accent);
+  color: var(--docflow-accent-text);
 }
 
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control.is-open button.docflow-heading-trigger .docflow-dropdown-arrow {
-  color: var(--docflow-accent);
+  color: var(--docflow-accent-text);
 }
 
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-heading-control.is-open button.docflow-heading-trigger .docflow-heading-current {
@@ -490,7 +500,7 @@
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-control.is-open button.docflow-color-main,
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-control.is-open button.docflow-color-toggle {
   background-color: transparent;
-  color: var(--docflow-text);
+  color: var(--docflow-accent-text);
 }
 
 :is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-color-control button.docflow-color-toggle {
@@ -887,6 +897,7 @@
   height: 10px;
   border-radius: 1px;
   background: var(--docflow-surface);
+  backdrop-filter: blur(14px) saturate(1.2);
   pointer-events: none;
   transform: translateX(-50%) rotate(45deg);
 }
@@ -894,14 +905,14 @@
 /* 工具栏在选区上方：尖角贴下沿、朝下指；在选区下方：尖角贴上沿、朝上指 */
 .docflow-floating-toolbar[data-placement="above"] .docflow-floating-caret {
   bottom: -6px;
-  border-right: 1px solid var(--docflow-border);
-  border-bottom: 1px solid var(--docflow-border);
+  border-right: 1px solid var(--docflow-frame-border);
+  border-bottom: 1px solid var(--docflow-frame-border);
 }
 
 .docflow-floating-toolbar[data-placement="below"] .docflow-floating-caret {
   top: -6px;
-  border-left: 1px solid var(--docflow-border);
-  border-top: 1px solid var(--docflow-border);
+  border-left: 1px solid var(--docflow-frame-border);
+  border-top: 1px solid var(--docflow-frame-border);
 }
 
 .docflow-floating-more {

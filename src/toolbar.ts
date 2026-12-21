@@ -204,6 +204,7 @@ export class EditorToolbar {
   private topSignature = "";
   private floatSignature = "";
   private floatLayoutKey = "";
+  private floatingLayoutRetry = 0;
   private readonly t: UiStrings = getStrings();
 
   constructor(
@@ -284,6 +285,7 @@ export class EditorToolbar {
     this.topSignature = "";
     this.floatSignature = "";
     this.floatLayoutKey = "";
+    this.floatingLayoutRetry = 0;
     this.overflowCount = 0;
     this.view.contentEl.removeClass("docflow-editor");
   }
@@ -473,10 +475,20 @@ export class EditorToolbar {
     root.classList.toggle("is-empty", entries.length === 0);
   }
 
-  /** 浮动栏宽度不够（分屏、手机）时，把末尾按钮收进「⋯」而不是被裁切。 */
-  private layoutFloatingOverflow(): void {
+  /** 浮动栏宽度不够（分屏、手机）时，把末尾按钮收进「⋯」而不是被裁切。返回是否完成测量。 */
+  private layoutFloatingOverflow(): boolean {
     const root = this.floatingRoot;
-    if (!root || root.hidden) return;
+    if (!root || root.hidden) return false;
+    // 运行时重载插件时样式表可能晚一拍生效：此时浮动栏还是普通块级元素（宽度≈窗口宽度），
+    // 会把所有按钮误判为溢出、整栏缩成一个「⋯」。等样式就绪（position: fixed）后再测。
+    if (getComputedStyle(root).position !== "fixed") {
+      if (this.floatingLayoutRetry < 30) {
+        this.floatingLayoutRetry += 1;
+        window.requestAnimationFrame(() => this.updateFloatingToolbar());
+      }
+      return false;
+    }
+    this.floatingLayoutRetry = 0;
     const entries = this.visibleEntries("float");
     const limit = Math.max(140, window.innerWidth - 16);
     const naturalWidth = () => {
@@ -491,6 +503,7 @@ export class EditorToolbar {
       count += 1;
       this.renderFloatingBar(count);
     }
+    return true;
   }
 
   update(force = false): void {
@@ -884,9 +897,8 @@ export class EditorToolbar {
       window.innerWidth,
       this.settings.selectionToolbar ? "1" : "0",
     ].join("|");
-    if (layoutKey !== this.floatLayoutKey) {
+    if (layoutKey !== this.floatLayoutKey && this.layoutFloatingOverflow()) {
       this.floatLayoutKey = layoutKey;
-      this.layoutFloatingOverflow();
     }
     this.positionFloatingToolbar();
   }
