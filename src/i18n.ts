@@ -1,4 +1,5 @@
 import { getLanguage } from "obsidian";
+import type { AlignmentOutcome, AlignmentSkipReason } from "./formatting";
 
 export type UiLanguage = "zh" | "en";
 
@@ -9,6 +10,14 @@ export interface UiStrings {
   undo: string;
   redo: string;
   paragraphStyle: string;
+  alignment: string;
+  alignLeft: string;
+  alignCenter: string;
+  alignRight: string;
+  alignJustify: string;
+  alignLabel: (label: string, derived: boolean) => string;
+  alignUnsupported: (what: string) => string;
+  alignReason: (reason: AlignmentSkipReason) => string;
   headingName: (level: number) => string;
   fontSize: string;
   defaultSize: string;
@@ -126,6 +135,36 @@ export interface UiStrings {
   commandToggleFloating: string;
 }
 
+const ALIGN_REASON_ZH: Record<AlignmentSkipReason, string> = {
+  frontmatter: "属性区",
+  code: "代码块",
+  math: "公式",
+  list: "列表",
+  quote: "引用",
+  table: "表格",
+  divider: "分割线",
+  footnote: "脚注",
+  html: "HTML 块",
+  tag: "含标签的段落",
+  embed: "嵌入内容",
+  comment: "注释",
+};
+
+const ALIGN_REASON_EN: Record<AlignmentSkipReason, string> = {
+  frontmatter: "frontmatter",
+  code: "code blocks",
+  math: "math",
+  list: "lists",
+  quote: "blockquotes",
+  table: "tables",
+  divider: "dividers",
+  footnote: "footnotes",
+  html: "HTML blocks",
+  tag: "paragraphs with tags",
+  embed: "embedded content",
+  comment: "comments",
+};
+
 const ZH: UiStrings = {
   lang: "zh",
   toolbarAria: "DocFlow 文档编辑工具栏",
@@ -133,6 +172,14 @@ const ZH: UiStrings = {
   undo: "撤销",
   redo: "重做",
   paragraphStyle: "段落样式",
+  alignment: "对齐",
+  alignLeft: "左对齐",
+  alignCenter: "居中",
+  alignRight: "右对齐",
+  alignJustify: "两端对齐",
+  alignLabel: (label, derived) => `对齐：${label}${derived ? "（默认）" : ""}`,
+  alignUnsupported: (what) => `以下内容暂不支持对齐，未修改：${what}`,
+  alignReason: (reason) => ALIGN_REASON_ZH[reason],
   headingName: (level) => (level > 0 ? `标题 ${level}` : "正文"),
   fontSize: "字号",
   defaultSize: "默认",
@@ -199,7 +246,7 @@ const ZH: UiStrings = {
   placeholderComment: "注释",
   settingsHeading: "基础设置",
   settingsNote:
-    '参考腾讯文档的紧凑编辑体验。默认使用 Obsidian 原生 Markdown；开启 HTML 增强格式后，可使用字号、字体颜色及合并的高亮/背景色，内容会写入 <span style="..."> 或 <mark>。这类样式离开 Obsidian 后可能无法显示。',
+    '参考腾讯文档的紧凑编辑体验。默认使用 Obsidian 原生 Markdown；开启 HTML 增强格式后，可使用字号、字体颜色、合并的高亮/背景色及段落对齐，内容会写入 <span style="...">、<mark> 或对齐用的 HTML 块。这类样式离开 Obsidian 后可能无法显示。',
   iconSizeName: "图标大小",
   iconSizeDesc: "调整工具栏按钮图标的尺寸。",
   compactName: "紧凑模式",
@@ -208,7 +255,7 @@ const ZH: UiStrings = {
   stickyDesc: "滚动笔记时让工具栏停留在编辑区顶部。",
   htmlEnhancedName: "HTML 增强格式",
   htmlEnhancedDesc:
-    "显示字号、60 色字体色板、合并的高亮/背景色和移除 HTML 样式按钮；均支持自定义颜色。默认关闭；开启后部分内容写入 HTML，离开 Obsidian 可能失效。",
+    "显示字号、60 色字体色板、合并的高亮/背景色、段落对齐和移除 HTML 样式按钮；均支持自定义颜色。默认关闭；开启后部分内容写入 HTML（段落对齐会把整段写成 HTML 块），离开 Obsidian 可能失效。",
   selectionToolbarName: "选中文字浮动工具栏",
   selectionToolbarDesc:
     "选中文字后，在选区附近显示加粗、斜体、下划线、删除线、高亮、行内代码、字体颜色和链接。",
@@ -261,6 +308,14 @@ const EN: UiStrings = {
   undo: "Undo",
   redo: "Redo",
   paragraphStyle: "Paragraph style",
+  alignment: "Alignment",
+  alignLeft: "Align left",
+  alignCenter: "Center",
+  alignRight: "Align right",
+  alignJustify: "Justify",
+  alignLabel: (label, derived) => `Alignment: ${label}${derived ? " (default)" : ""}`,
+  alignUnsupported: (what) => `Alignment is not supported and was left unchanged: ${what}`,
+  alignReason: (reason) => ALIGN_REASON_EN[reason],
   headingName: (level) => (level > 0 ? `Heading ${level}` : "Body"),
   fontSize: "Font size",
   defaultSize: "Default",
@@ -328,7 +383,7 @@ const EN: UiStrings = {
   placeholderComment: "Comment",
   settingsHeading: "General",
   settingsNote:
-    'Inspired by Tencent Docs\' compact editing experience. Obsidian Markdown is used by default; with HTML enhanced formatting enabled you can use font size, text color, and combined highlight/background colors, written as <span style="..."> or <mark>. These styles may not display outside Obsidian.',
+    'Inspired by Tencent Docs\' compact editing experience. Obsidian Markdown is used by default; with HTML enhanced formatting enabled you can use font size, text color, combined highlight/background colors, and paragraph alignment, written as <span style="...">, <mark>, or an HTML block for alignment. These styles may not display outside Obsidian.',
   iconSizeName: "Icon size",
   iconSizeDesc: "Adjust the size of toolbar button icons.",
   compactName: "Compact mode",
@@ -337,7 +392,7 @@ const EN: UiStrings = {
   stickyDesc: "Keep the toolbar at the top of the editor while scrolling.",
   htmlEnhancedName: "HTML enhanced formatting",
   htmlEnhancedDesc:
-    "Show font size, a 60-color text palette, combined highlight/background colors, and a button to remove HTML styles. Custom colors are supported. Off by default; when enabled, some content is written as HTML and may not display outside Obsidian.",
+    "Show font size, a 60-color text palette, combined highlight/background colors, paragraph alignment, and a button to remove HTML styles. Custom colors are supported. Off by default; when enabled, some content is written as HTML (alignment turns a whole paragraph into an HTML block) and may not display outside Obsidian.",
   selectionToolbarName: "Selection floating toolbar",
   selectionToolbarDesc:
     "Show bold, italic, underline, strikethrough, highlight, inline code, text color, and link controls near selected text.",
@@ -392,4 +447,11 @@ export function resolveLanguage(): UiLanguage {
 
 export function getStrings(): UiStrings {
   return resolveLanguage() === "zh" ? ZH : EN;
+}
+
+/** 对齐操作被跳过时的提示文案；没有跳过返回 null（成功不弹提示）。 */
+export function alignmentNotice(t: UiStrings, outcome: AlignmentOutcome): string | null {
+  if (!outcome.skipped.length) return null;
+  const labels = Array.from(new Set(outcome.skipped)).map((reason) => t.alignReason(reason));
+  return t.alignUnsupported(labels.join(t.lang === "zh" ? "、" : ", "));
 }

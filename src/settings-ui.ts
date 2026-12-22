@@ -30,6 +30,7 @@ export interface SettingsUiContext {
 }
 
 const HTML_ONLY_IDS = new Set([
+  "align",
   "size",
   "text-color",
   "highlight-bg",
@@ -117,6 +118,20 @@ function createPreviewItem(item: ButtonCatalogItem, settings: DocToolbarSettings
       el.dataset.command = item.id;
       el.dataset.previewId = item.id;
       return el;
+    }
+    case "align": {
+      const control = createDiv({ cls: "docflow-heading-control docflow-align-control docflow-preview-chip is-derived" });
+      const trigger = createEl("button", { cls: "docflow-heading-trigger", attr: { type: "button", tabindex: "-1" } });
+      const glyph = createSpan({ cls: "docflow-align-glyph" });
+      glyph.setAttribute("aria-hidden", "true");
+      setIcon(glyph, "align-left");
+      const arrow = createSpan({ cls: "docflow-dropdown-arrow" });
+      arrow.setAttribute("aria-hidden", "true");
+      setIcon(arrow, "chevron-down");
+      trigger.append(glyph, arrow);
+      control.appendChild(trigger);
+      control.dataset.previewId = item.id;
+      return control;
     }
     case "heading":
     case "size": {

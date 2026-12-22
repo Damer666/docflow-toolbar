@@ -2,6 +2,7 @@ import {
   App,
   Editor,
   MarkdownView,
+  Notice,
   Plugin,
   PluginSettingTab,
   Setting,
@@ -9,6 +10,7 @@ import {
 } from "obsidian";
 import {
   PREFIX_RULES,
+  applyAlignment,
   applyHtmlTextStyle,
   clearFormatting,
   clearHtmlTextStyle,
@@ -26,8 +28,9 @@ import {
   toggleHtmlTag,
   toggleInlineFormat,
   toggleLinePrefix,
+  type TextAlignment,
 } from "./formatting";
-import { getStrings } from "./i18n";
+import { alignmentNotice, getStrings } from "./i18n";
 import {
   defaultButtonPrefs,
   makeDefaultSettings,
@@ -210,6 +213,17 @@ export default class DocToolbarPlugin extends Plugin {
     for (let level = 0; level <= 6; level += 1) {
       addEditorCommand(`heading-${level}`, t.commandSetHeading(level), (editor) => setHeading(editor, level));
     }
+    const addAlignCommand = (id: string, label: string, target: TextAlignment): void => {
+      addEditorCommand(id, label, (editor) => {
+        const outcome = applyAlignment(editor, target);
+        const notice = alignmentNotice(t, outcome);
+        if (notice) new Notice(notice);
+      });
+    };
+    addAlignCommand("align-left", t.alignLeft, "left");
+    addAlignCommand("align-center", t.alignCenter, "center");
+    addAlignCommand("align-right", t.alignRight, "right");
+    addAlignCommand("align-justify", t.alignJustify, "justify");
     addEditorCommand("text-color", t.commandApplyTextColor, (editor) => {
       const color = this.toolbar?.getColorValue("text-color") ?? "#ff0000";
       applyHtmlTextStyle(editor, { color });

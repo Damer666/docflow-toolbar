@@ -1,8 +1,10 @@
 import type { App, Editor, Hotkey, MarkdownView } from "obsidian";
 import { Notice, Platform, setIcon } from "obsidian";
-import { getStrings, type UiStrings } from "./i18n";
+import { alignmentNotice, getStrings, type UiStrings } from "./i18n";
 import {
+  ALIGNMENT_ICONS,
   PREFIX_RULES,
+  applyAlignment,
   applyHtmlTextStyle,
   applyTextFormat,
   captureTextFormat,
@@ -10,11 +12,14 @@ import {
   clearHighlightFormatting,
   clearHtmlTextStyle,
   clearHtmlTextStyleProperty,
+  getAlignmentState,
   getHeadingLevel,
   getHistoryAvailability,
   getHtmlColorAtCursor,
   getHtmlFontSize,
+  isAlignmentAppliedToSelection,
   type CopiedTextFormat,
+  type TextAlignment,
   indentListLines,
   insertCallout,
   insertDateTime,
@@ -168,6 +173,12 @@ export class EditorToolbar {
   private fontSizeMenu: HTMLDivElement | null = null;
   /** 当前字号框显示的数值，用于「点同一档位不重复写样式」的判重。 */
   private fontSizeValue = "";
+  private alignControl: HTMLDivElement | null = null;
+  private alignTrigger: HTMLButtonElement | null = null;
+  private alignGlyph: HTMLSpanElement | null = null;
+  private alignMenu: HTMLDivElement | null = null;
+  /** 对齐控件的上一次状态键，避免每次光标移动都重设图标。 */
+  private alignStateKey = "";
   private advancedMenu: HTMLDetailsElement | null = null;
   private floatingRoot: HTMLDivElement | null = null;
   private floatingMore: HTMLDetailsElement | null = null;
@@ -265,6 +276,11 @@ export class EditorToolbar {
     this.fontSizeCurrentLabel = null;
     this.fontSizeMenu = null;
     this.fontSizeValue = "";
+    this.alignControl = null;
+    this.alignTrigger = null;
+    this.alignGlyph = null;
+    this.alignMenu = null;
+    this.alignStateKey = "";
     this.advancedMenu = null;
     this.floatingRoot?.remove();
     this.floatingRoot = null;
@@ -514,6 +530,7 @@ export class EditorToolbar {
     if (follow) {
       this.syncHeadingControl(getHeadingLevel(editor));
       this.syncFontSizeControl(editor);
+      this.syncAlignControl(editor);
       this.syncCursorColors(editor);
       this.buttons.forEach((button, id) => {
         const spec = this.buttonSpecs.get(id);
@@ -638,6 +655,148 @@ export class EditorToolbar {
     this.headingTrigger = trigger;
     this.headingCurrentLabel = currentLabel;
     this.headingMenu = menu;
+
+    const alignControl = this.makeAlignControl();
+    this.registerItem("top", "align", alignControl);
+    root.appendChild(alignControl);
+  }
+
+  /**
+   * 段落对齐下拉：与段落样式同款的自定义下拉。图标显示当前段落的对齐方式，
+   * 未显式设置时以弱化色显示「左对齐（默认）」；再次点击当前生效项可切回默认。
+   */
+  private makeAlignControl(): HTMLDivElement {
+    const control = createDiv();
+    control.className = "docflow-heading-control docflow-align-control";
+
+    const trigger = createEl("button");
+    trigger.type = "button";
+    trigger.className = "docflow-heading-trigger";
+    trigger.setAttribute("aria-haspopup", "listbox");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.addEventListener("mousedown", (event) => event.preventDefault());
+
+    const glyph = createSpan();
+    glyph.className = "docflow-align-glyph";
+    glyph.setAttribute("aria-hidden", "true");
+    setIcon(glyph, ALIGNMENT_ICONS.left);
+    const arrow = createSpan();
+    arrow.className = "docflow-dropdown-arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    setIcon(arrow, "chevron-down");
+    trigger.append(glyph, arrow);
+
+    const menu = createDiv();
+    menu.className = "docflow-heading-menu docflow-align-menu";
+    menu.setAttribute("role", "listbox");
+    menu.setAttribute("aria-label", this.t.alignment);
+
+    const setOpen = (open: boolean) => {
+      control.classList.toggle("is-open", open);
+      trigger.setAttribute("aria-expanded", String(open));
+    };
+
+    const choices: Array<{ value: TextAlignment; label: string; icon: string }> = [
+      { value: "left", label: this.t.alignLeft, icon: ALIGNMENT_ICONS.left },
+      { value: "center", label: this.t.alignCenter, icon: ALIGNMENT_ICONS.center },
+      { value: "right", label: this.t.alignRight, icon: ALIGNMENT_ICONS.right },
+      { value: "justify", label: this.t.alignJustify, icon: ALIGNMENT_ICONS.justify },
+    ];
+    choices.forEach((choice) => {
+      const item = createEl("button");
+      item.type = "button";
+      item.className = "docflow-heading-option docflow-align-option";
+      item.dataset.align = choice.value;
+      item.setAttribute("role", "option");
+      item.setAttribute("aria-selected", "false");
+      item.addEventListener("mousedown", (event) => event.preventDefault());
+
+      const preview = createSpan();
+      preview.className = "docflow-align-preview";
+      const optionIcon = createSpan();
+      optionIcon.className = "docflow-align-option-icon";
+      optionIcon.setAttribute("aria-hidden", "true");
+      setIcon(optionIcon, choice.icon);
+      const optionLabel = createSpan();
+      optionLabel.className = "docflow-align-option-label";
+      optionLabel.textContent = choice.label;
+      preview.append(optionIcon, optionLabel);
+      item.appendChild(preview);
+
+      const check = createSpan();
+      check.className = "docflow-heading-check";
+      check.setAttribute("aria-hidden", "true");
+      setIcon(check, "check");
+      item.appendChild(check);
+
+      item.addEventListener("click", (event) => {
+        this.applyAlignChoice(choice.value);
+        setOpen(false);
+        if (event.detail === 0) trigger.focus();
+      });
+      menu.appendChild(item);
+    });
+
+    trigger.addEventListener("click", () => setOpen(!control.classList.contains("is-open")));
+    const onPointerDown = (event: PointerEvent) => {
+      if (!control.contains(event.target as Node)) setOpen(false);
+    };
+    activeDocument.addEventListener("pointerdown", onPointerDown);
+    this.cleanup.push(() => activeDocument.removeEventListener("pointerdown", onPointerDown));
+    this.bindDropdownKeyboard(control, trigger, menu, setOpen);
+
+    control.append(trigger, menu);
+    this.alignControl = control;
+    this.alignTrigger = trigger;
+    this.alignGlyph = glyph;
+    this.alignMenu = menu;
+    return control;
+  }
+
+  private alignmentLabel(value: TextAlignment): string {
+    if (value === "center") return this.t.alignCenter;
+    if (value === "right") return this.t.alignRight;
+    if (value === "justify") return this.t.alignJustify;
+    return this.t.alignLeft;
+  }
+
+  /** 选中对齐项：当前生效项再点一次切回默认（左对齐）；已显式左对齐时选「左对齐」才执行清除。 */
+  private applyAlignChoice(value: TextAlignment): void {
+    this.withEditor((editor) => {
+      let target: TextAlignment = value;
+      if (target === "left") {
+        if (!getAlignmentState(editor).explicit) return;
+      } else if (isAlignmentAppliedToSelection(editor, target)) {
+        target = "left";
+      }
+      const outcome = applyAlignment(editor, target);
+      const notice = alignmentNotice(this.t, outcome);
+      if (notice) new Notice(notice);
+    });
+  }
+
+  /** 根据光标所在段落的对齐方式，同步对齐下拉的图标、提示与选中项。 */
+  private syncAlignControl(editor: Editor): void {
+    const control = this.alignControl;
+    if (!control) return;
+    const state = getAlignmentState(editor);
+    control.classList.toggle("is-derived", !state.explicit);
+    const key = `${state.alignment}|${state.explicit ? 1 : 0}`;
+    if (key === this.alignStateKey) return;
+    this.alignStateKey = key;
+
+    const label = this.alignmentLabel(state.alignment);
+    if (this.alignGlyph) setIcon(this.alignGlyph, ALIGNMENT_ICONS[state.alignment]);
+    if (this.alignTrigger) {
+      const title = this.t.alignLabel(label, !state.explicit);
+      this.alignTrigger.setAttribute("aria-label", title);
+      this.alignTrigger.title = title;
+    }
+    this.alignMenu?.querySelectorAll<HTMLElement>(".docflow-align-option").forEach((item) => {
+      const active = item.dataset.align === state.alignment;
+      item.classList.toggle("is-selected", active);
+      item.setAttribute("aria-selected", String(active));
+    });
   }
 
   /** 自定义下拉的键盘操作：↑↓ 进入/移动，Home/End 首尾，Esc 关闭并回到触发按钮。 */

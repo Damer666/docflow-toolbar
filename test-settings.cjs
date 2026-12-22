@@ -42,7 +42,11 @@ const prefs = S.normalizeButtonPrefs({
   floatOrder: ["floating-clear"],
   floatHidden: ["ghost"],
 });
-eq("order keeps head", prefs.topOrder.slice(0, 3), ["bold", "heading", "undo"]);
+// 老设置里没有 align：迁移时把新按钮插到锚点 heading 之后
+eq("order keeps head", prefs.topOrder.slice(0, 4), ["bold", "heading", "align", "undo"]);
+eq("align anchored after heading", S.makeDefaultSettings().buttons.topOrder.indexOf("align"), S.makeDefaultSettings().buttons.topOrder.indexOf("heading") + 1);
+eq("align catalog group", S.TOP_BUTTONS.find((i) => i.id === "align").group, 1);
+
 ok("order has all top ids", S.TOP_BUTTONS.every((it) => prefs.topOrder.includes(it.id)));
 eq("order dedup length", prefs.topOrder.length, S.TOP_BUTTONS.length);
 eq("hidden filters unknown/dups", prefs.topHidden, ["italic"]);
@@ -54,8 +58,10 @@ const minimal = S.presetButtonPrefs("minimal");
 ok("minimal hides size", minimal.topHidden.includes("size"));
 ok("minimal hides clear", minimal.topHidden.includes("clear"));
 ok("minimal hides float painter", minimal.floatHidden.includes("floating-format-painter"));
+ok("minimal hides align", minimal.topHidden.includes("align"));
 const standard = S.presetButtonPrefs("standard");
 eq("standard == defaults", standard, d.buttons);
+ok("standard keeps align", !standard.topHidden.includes("align"));
 const full = S.presetButtonPrefs("full");
 eq("full no hidden", [full.topHidden.length, full.floatHidden.length], [0, 0]);
 
@@ -74,6 +80,9 @@ const s1 = S.normalizeSettings({ htmlEnhanced: true, showAdvanced: false });
 ok("html: size available", S.itemAvailable("size", s1));
 ok("html: markdown highlight unavailable", !S.itemAvailable("highlight", s1));
 ok("html: more unavailable", !S.itemAvailable("more", s1));
+ok("align available only with htmlEnhanced", S.itemAvailable("align", s1) && !S.itemAvailable("align", S.makeDefaultSettings()));
+const visibleFull = S.visibleButtons("top", S.normalizeSettings({ htmlEnhanced: true })).map((i) => i.id);
+ok("visible includes align when html on", visibleFull.includes("align"));
 const visible = S.visibleButtons("top", s1).map((i) => i.id);
 ok("visible excludes highlight", !visible.includes("highlight"));
 ok("visible includes text-color", visible.includes("text-color"));

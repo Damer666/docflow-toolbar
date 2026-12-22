@@ -1398,9 +1398,46 @@ export function toggleBold(editor: Editor, placeholder = "加粗文本"): void {
 }
 
 export function clearHtmlTextStyle(editor: Editor): void {
-  const selection = editor.getSelection();
-  const { from, to } = selectedRange(editor);
-  const source = selection || editor.getLine(from.line);
+  const { lines, blocks, from, to, selection } = blocksForRange(editor);
+  const aligned = blocks.filter((block) => block.kind === "aligned" && block.aligned);
+  if (aligned.length) {
+    const edits: LineRangeEdit[] = aligned.map((block) => {
+      const parsed = block.aligned as ParsedAlignedBlock;
+      const stripped = removeStylePropertyFromOpeningTag(parsed.rawOpen, "text-align");
+      if (stripped.remainingStyle || stripped.hasOtherAttributes) {
+        const openDelta = stripped.open.length - parsed.rawOpen.length;
+        return {
+          startLine: block.startLine,
+          endLine: block.endLine,
+          text: `${stripped.open}${cleanSpanTags(parsed.inner)}${parsed.closeTag}`,
+          mapCursor: (ch: number) => (ch >= parsed.rawOpen.length ? ch + openDelta : ch),
+        };
+      }
+      const prefix = alignedBlockPrefix(parsed);
+      const content = cleanSpanTags(htmlToMarkdown(parsed.inner));
+      return {
+        startLine: block.startLine,
+        endLine: block.endLine,
+        text: `${prefix}${content}`,
+        mapCursor: (ch: number) => {
+          const offset = Math.max(0, ch - parsed.rawOpen.length);
+          return prefix.length + Math.min(offset, content.length);
+        },
+      };
+    });
+    applyLineRangeEdits(
+      editor,
+      lines,
+      edits,
+      from,
+      selection.length > 0 || from.line !== to.line || from.ch !== to.ch,
+    );
+    return;
+  }
+
+  const selectionText = editor.getSelection();
+  const range = selectedRange(editor);
+  const source = selectionText || editor.getLine(range.from.line);
   let cleaned = source;
   let previous: string;
   do {
@@ -1408,11 +1445,11 @@ export function clearHtmlTextStyle(editor: Editor): void {
     cleaned = cleaned.replace(/<span\b[^>]*>([\s\S]*?)<\/span>/gi, "$1");
   } while (cleaned !== previous);
 
-  if (selection) {
+  if (selectionText) {
     replaceAndSelect(editor, cleaned, 0, cleaned.length);
   } else {
-    editor.replaceRange(cleaned, { line: from.line, ch: 0 }, { line: to.line, ch: editor.getLine(to.line).length });
-    editor.setCursor({ line: from.line, ch: Math.min(from.ch, cleaned.length) });
+    editor.replaceRange(cleaned, { line: range.from.line, ch: 0 }, { line: range.to.line, ch: editor.getLine(range.to.line).length });
+    editor.setCursor({ line: range.from.line, ch: Math.min(range.from.ch, cleaned.length) });
   }
 }
 
@@ -1808,6 +1845,53 @@ function stripFormattingText(source: string): string {
 }
 
 export function clearFormatting(editor: Editor): void {
+  const range = blocksForRange(editor);
+  const alignedBlocks = range.blocks.filter((block) => block.kind === "aligned" && block.aligned);
+  if (alignedBlocks.length) {
+    const lastLine = selectionLastLine(range.from, range.to, range.selection);
+    const hasSelection = range.selection.length > 0 || range.from.line !== range.to.line || range.from.ch !== range.to.ch;
+    const alignedByLine = new Map<number, ScannedBlock>();
+    for (const block of alignedBlocks) alignedByLine.set(block.startLine, block);
+    const edits: LineRangeEdit[] = [];
+    for (let lineNumber = range.from.line; lineNumber <= lastLine; lineNumber += 1) {
+      const block = alignedByLine.get(lineNumber);
+      if (block && block.aligned) {
+        const parsed = block.aligned;
+        const prefix = alignedBlockPrefix(parsed);
+        const content = stripFormattingText(htmlToMarkdown(parsed.inner));
+        edits.push({
+          startLine: block.startLine,
+          endLine: block.endLine,
+          text: cleanAlignedBlock(block, "all") ?? `${prefix}${content}`,
+          mapCursor: (ch: number) => {
+            const offset = Math.max(0, ch - parsed.rawOpen.length);
+            return prefix.length + Math.min(offset, content.length);
+          },
+        });
+        continue;
+      }
+      if (!hasSelection) continue;
+      const line = range.lines[lineNumber];
+      let start = lineNumber === range.from.line ? range.from.ch : 0;
+      let end = lineNumber === lastLine ? range.to.ch : line.length;
+      if (start >= end) continue;
+      const resolved = resolveLineSelection(line, start, end);
+      if (resolved.span) {
+        start = resolved.span.openStart;
+        end = resolved.span.closeEnd;
+      }
+      if (start >= end) continue;
+      const cleaned = stripFormattingText(line.slice(start, end));
+      edits.push({
+        startLine: lineNumber,
+        endLine: lineNumber,
+        text: line.slice(0, start) + cleaned + line.slice(end),
+      });
+    }
+    applyLineRangeEdits(editor, range.lines, edits, range.from, hasSelection);
+    return;
+  }
+
   const selection = editor.getSelection();
   const { from, to } = selectedRange(editor);
   const source = selection || editor.getLine(from.line);
@@ -1860,6 +1944,993 @@ export function clearFormatting(editor: Editor): void {
     editor.replaceRange(cleaned, { line: from.line, ch: 0 }, { line: to.line, ch: editor.getLine(to.line).length });
     editor.setCursor({ line: from.line, ch: Math.min(from.ch, cleaned.length) });
   }
+}
+
+// ── 段落对齐（HTML 块） ────────────────────────────────────────────────
+
+export type TextAlignment = "left" | "center" | "right" | "justify";
+
+export type AlignmentSkipReason =
+  | "frontmatter"
+  | "code"
+  | "math"
+  | "list"
+  | "quote"
+  | "table"
+  | "divider"
+  | "footnote"
+  | "html"
+  | "tag"
+  | "embed"
+  | "comment";
+
+export interface AlignmentOutcome {
+  applied: number;
+  skipped: AlignmentSkipReason[];
+}
+
+export interface AlignmentState {
+  alignment: TextAlignment;
+  explicit: boolean;
+}
+
+export const ALIGNMENT_ICONS: Record<TextAlignment, string> = {
+  left: "align-left",
+  center: "align-center",
+  right: "align-right",
+  justify: "align-justify",
+};
+
+type BlockTag = "div" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
+
+interface ParsedAlignedBlock {
+  tag: BlockTag;
+  rawOpen: string;
+  inner: string;
+  closeTag: string;
+  style: string | null;
+  alignment: TextAlignment | null;
+}
+
+type BlockKind =
+  | "paragraph"
+  | "heading"
+  | "setext-heading"
+  | "aligned"
+  | "html"
+  | "list"
+  | "quote"
+  | "table"
+  | "code"
+  | "math"
+  | "frontmatter"
+  | "divider"
+  | "footnote";
+
+interface ScannedBlock {
+  kind: BlockKind;
+  startLine: number;
+  endLine: number;
+  lines: string[];
+  level?: number;
+  aligned?: ParsedAlignedBlock;
+  skip?: AlignmentSkipReason;
+}
+
+const BLOCK_LEVEL_TAG_RE =
+  /<\/?(?:div|p|h[1-6]|ul|ol|li|table|thead|tbody|tfoot|tr|td|th|blockquote|pre|section|article|aside|header|footer|nav|figure|figcaption|details|summary|hr|form|fieldset|dl|dt|dd|iframe|video|audio|canvas|svg|img|input|button|style|script|textarea|select)\b/i;
+
+const HTML_BLOCK_TAGS = new Set([
+  "address", "article", "aside", "base", "basefont", "blockquote", "body", "caption", "center", "col",
+  "colgroup", "dd", "details", "dialog", "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure",
+  "footer", "form", "frame", "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr",
+  "html", "iframe", "legend", "li", "link", "main", "menu", "menuitem", "nav", "noframes", "ol",
+  "optgroup", "option", "p", "param", "search", "section", "summary", "table", "tbody", "td", "tfoot",
+  "th", "thead", "title", "tr", "track", "ul",
+]);
+
+const ALLOWED_INLINE_TAGS = new Set([
+  "span", "strong", "b", "em", "i", "u", "del", "s", "mark", "code", "sup", "sub", "br", "a", "kbd", "small",
+]);
+
+const INLINE_HTML_TAG_RE =
+  /<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+(?:[^>"']|"[^"]*"|'[^']*')*)?\s*\/?>/g;
+
+function splitStyleDeclarations(style: string): Array<{ property: string; declaration: string }> {
+  return style
+    .split(";")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((declaration) => {
+      const separator = declaration.indexOf(":");
+      return {
+        property: separator >= 0 ? declaration.slice(0, separator).trim().toLowerCase() : "",
+        declaration,
+      };
+    });
+}
+
+function parseTextAlignValue(style: string | null): TextAlignment | null {
+  if (!style) return null;
+  for (const { property, declaration } of splitStyleDeclarations(style)) {
+    if (property !== "text-align") continue;
+    const value = declaration.slice(declaration.indexOf(":") + 1).trim().toLowerCase();
+    if (value === "left" || value === "center" || value === "right" || value === "justify") return value;
+  }
+  return null;
+}
+
+/** 从 `<` 开始找到标签结束的 `>`（跳过引号内的 `>`）。 */
+function findHtmlTagEnd(source: string, start: number): number {
+  let quote: string | null = null;
+  for (let index = start + 1; index < source.length; index += 1) {
+    const char = source[index];
+    if (quote) {
+      if (char === quote) quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      continue;
+    }
+    if (char === ">") return index + 1;
+  }
+  return -1;
+}
+
+/** 解析单行的对齐块：`<div style="text-align: …">…</div>` 或 `<h2 style="text-align: …">…</h2>`。 */
+function parseAlignedBlockLine(line: string): ParsedAlignedBlock | null {
+  const leadingMatch = line.match(/^\s{0,3}/);
+  const leading = leadingMatch ? leadingMatch[0].length : 0;
+  const trimmed = line.slice(leading);
+  const tagMatch = trimmed.match(/^<(div|h[1-6])\b/i);
+  if (!tagMatch) return null;
+  const tag = tagMatch[1].toLowerCase() as BlockTag;
+  const openEnd = findHtmlTagEnd(line, leading);
+  if (openEnd < 0) return null;
+  const rawOpen = line.slice(leading, openEnd);
+  const rest = line.slice(openEnd);
+  const closeMatch = rest.match(new RegExp(`</${tag}\\s*>\\s*$`, "i"));
+  if (!closeMatch) return null;
+  const closeStart = closeMatch.index ?? 0;
+  const inner = rest.slice(0, closeStart);
+  if (BLOCK_LEVEL_TAG_RE.test(inner)) return null;
+  const closeTag = closeMatch[0].trim().replace(/\s+/g, "");
+  const styleMatch = rawOpen.match(/\sstyle\s*=\s*(["'])(.*?)\1/i);
+  const style = styleMatch ? styleMatch[2] : null;
+  return { tag, rawOpen, inner, closeTag, style, alignment: parseTextAlignValue(style) };
+}
+
+/** 从开标签移除一个 style 属性，返回剩余 style 与是否还有其它属性。 */
+function removeStylePropertyFromOpeningTag(
+  openingTag: string,
+  cssProperty: string,
+): { open: string; remainingStyle: string; hasOtherAttributes: boolean } {
+  const stylePattern = /\sstyle\s*=\s*(["'])(.*?)\1/i;
+  const styleMatch = openingTag.match(stylePattern);
+  if (!styleMatch) {
+    const inner = openingTag.slice(1, -1).trim();
+    const space = inner.search(/\s/);
+    return {
+      open: openingTag,
+      remainingStyle: "",
+      hasOtherAttributes: space >= 0 && inner.slice(space).trim().length > 0,
+    };
+  }
+  const remainingStyle = removeStyleDeclaration(styleMatch[2], cssProperty);
+  const nextOpen = remainingStyle
+    ? openingTag.replace(stylePattern, ` style=${styleMatch[1]}${remainingStyle}${styleMatch[1]}`)
+    : openingTag.replace(stylePattern, "");
+  const inner = nextOpen.slice(1, -1).trim();
+  const space = inner.search(/\s/);
+  return {
+    open: nextOpen.replace(/\s+>/, ">"),
+    remainingStyle,
+    hasOtherAttributes: space >= 0 && inner.slice(space).trim().length > 0,
+  };
+}
+
+function escapeHtmlText(value: string): string {
+  return value
+    .replace(/&(?!(?:[a-zA-Z][a-zA-Z0-9]{1,31}|#\d{1,7}|#x[0-9a-fA-F]{1,6});)/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function escapeHtmlAttr(value: string): string {
+  return escapeHtmlText(value).replace(/"/g, "&quot;");
+}
+
+function decodeHtmlEntities(value: string): string {
+  return value
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&");
+}
+
+/** 把一段 Markdown 行内文本转成 HTML（已有 HTML 标签、颜色 span 原样保留）。 */
+function renderInlineMarkdown(source: string): string {
+  const slots: string[] = [];
+  const put = (html: string): string => {
+    const token = `\uE000${slots.length}\uE001`;
+    slots.push(html);
+    return token;
+  };
+  let text = source;
+
+  // 行内代码先保护，里面不做 Markdown 解析也不转义两次
+  text = text.replace(/`+([^`\n]*?)`+/g, (_match, code: string) => put(`<code>${escapeHtmlText(code)}</code>`));
+  // 反斜杠转义的字面字符
+  text = text.replace(/\\([\\`*_{}[\]()#+\-.!~=|<>$])/g, (_match, char: string) => put(escapeHtmlText(char)));
+  // 自动链接
+  text = text.replace(/<((?:https?:\/\/|mailto:)[^<>\s]+)>/gi, (_match, url: string) =>
+    put(`<a href="${escapeHtmlAttr(url)}">${escapeHtmlText(url.replace(/^mailto:/i, ""))}</a>`),
+  );
+  // 已有 HTML 标签原样保留
+  text = text.replace(INLINE_HTML_TAG_RE, (tag) => put(tag));
+  // 双链 → Obsidian 内部链接结构
+  text = text.replace(/\[\[([^[\]\n]+)\]\]/g, (_match, inner: string) => {
+    const pipe = inner.indexOf("|");
+    const target = (pipe >= 0 ? inner.slice(0, pipe) : inner).trim();
+    const alias = (pipe >= 0 ? inner.slice(pipe + 1) : "").trim();
+    const label = alias || target.replace(/^#/, "") || target;
+    return put(`<a class="internal-link" data-href="${escapeHtmlAttr(target)}">${escapeHtmlText(label)}</a>`);
+  });
+  // 图片（检测阶段已跳过，这里是兜底）
+  text = text.replace(/!\[([^\]\n]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g, (_match, alt: string, url: string) =>
+    put(`<img src="${escapeHtmlAttr(url)}" alt="${escapeHtmlAttr(alt)}">`),
+  );
+  // 普通链接
+  text = text.replace(
+    /\[([^\]\n]+)\]\(([^)\s]+)(?:\s+["']([^"']*)["'])?\)/g,
+    (_match, label: string, url: string, title?: string) => {
+      const titleAttr = title ? ` title="${escapeHtmlAttr(title)}"` : "";
+      return put(`<a href="${escapeHtmlAttr(url)}"${titleAttr}>${renderInlineMarkdown(label)}</a>`);
+    },
+  );
+
+  text = escapeHtmlText(text);
+  text = text
+    .replace(/~~([\s\S]*?)~~/g, "<del>$1</del>")
+    .replace(/==([\s\S]*?)==/g, "<mark>$1</mark>")
+    .replace(/\*\*([\s\S]*?)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^\w])__([\s\S]*?)__(?!\w)/g, "$1<strong>$2</strong>")
+    .replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, "$1<em>$2</em>")
+    .replace(/(^|[^\w])_([^_\n]+?)_(?!\w)/g, "$1<em>$2</em>");
+
+  let previous: string;
+  do {
+    previous = text;
+    text = text.replace(/\uE000(\d+)\uE001/g, (_match, index: string) => slots[Number(index)] ?? "");
+  } while (text !== previous);
+  return text;
+}
+
+/** 把 Markdown 段落（可多行）转成单个 HTML 块的内层 HTML；软换行归一为空格，硬换行转 `<br>`。 */
+function renderBlockContentToHtml(lines: string[]): string {
+  const parts: string[] = [];
+  lines.forEach((rawLine, index) => {
+    let line = rawLine;
+    const hardBreak = /(?: {2,}|\\)\s*$/.test(line);
+    line = line.replace(/[ \t]+$/, "");
+    if (hardBreak) line = line.replace(/\\$/, "");
+    parts.push(renderInlineMarkdown(line.trim()));
+    if (index < lines.length - 1) parts.push(hardBreak ? "<br>" : " ");
+  });
+  return parts.join("");
+}
+
+interface HtmlNode {
+  type: "root" | "text" | "element";
+  text?: string;
+  tag?: string;
+  rawOpen?: string;
+  children?: HtmlNode[];
+}
+
+function parseInlineHtmlFragment(html: string): HtmlNode[] {
+  const root: HtmlNode = { type: "root", children: [] };
+  const stack: HtmlNode[] = [root];
+  const tokenRe = /<!--[\s\S]*?-->|<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+(?:[^>"']|"[^"]*"|'[^']*')*)?\s*\/?>/g;
+  const appendText = (value: string): void => {
+    if (!value) return;
+    stack[stack.length - 1].children?.push({ type: "text", text: value });
+  };
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = tokenRe.exec(html))) {
+    if (match.index > last) appendText(html.slice(last, match.index));
+    const raw = match[0];
+    if (raw.startsWith("<!--")) {
+      appendText(raw);
+    } else if (/^<\//.test(raw)) {
+      const tag = raw.slice(2, -1).trim().toLowerCase().split(/\s/)[0];
+      let index = -1;
+      for (let k = stack.length - 1; k > 0; k -= 1) {
+        if (stack[k].tag === tag) {
+          index = k;
+          break;
+        }
+      }
+      if (index > 0) stack.length = index;
+      else appendText(raw);
+    } else {
+      const tag = raw.match(/^<([a-zA-Z][a-zA-Z0-9-]*)/)?.[1].toLowerCase() ?? "";
+      const element: HtmlNode = { type: "element", tag, rawOpen: raw, children: [] };
+      stack[stack.length - 1].children?.push(element);
+      const selfClosing = /\/>$/.test(raw) || /^<(?:br|img|hr|input|meta|link|wbr)\b/i.test(raw);
+      if (!selfClosing) stack.push(element);
+    }
+    last = tokenRe.lastIndex;
+  }
+  if (last < html.length) appendText(html.slice(last));
+  return root.children ?? [];
+}
+
+function getHtmlAttribute(rawOpen: string, name: string): string | null {
+  const match = rawOpen.match(new RegExp(`\\s${name}\\s*=\\s*(["'])(.*?)\\1`, "i"));
+  return match ? decodeHtmlEntities(match[2]) : null;
+}
+
+function collectHtmlText(nodes: HtmlNode[]): string {
+  return nodes
+    .map((node) => {
+      if (node.type === "text") return decodeHtmlEntities(node.text ?? "");
+      return collectHtmlText(node.children ?? []);
+    })
+    .join("");
+}
+
+function renderHtmlNodesToMarkdown(nodes: HtmlNode[]): string {
+  return nodes
+    .map((node) => {
+      if (node.type === "text") return decodeHtmlEntities(node.text ?? "");
+      const tag = node.tag ?? "";
+      const children = node.children ?? [];
+      const inner = renderHtmlNodesToMarkdown(children);
+      const rawOpen = node.rawOpen ?? `<${tag}>`;
+      switch (tag) {
+        case "strong":
+        case "b":
+          return `**${inner}**`;
+        case "em":
+        case "i":
+          return `*${inner}*`;
+        case "del":
+        case "s":
+          return `~~${inner}~~`;
+        case "mark":
+          return `==${inner}==`;
+        case "code":
+          return `\`${collectHtmlText(children)}\``;
+        case "u":
+          return `<u>${inner}</u>`;
+        case "br":
+          return "\n";
+        case "img":
+          return rawOpen;
+        case "a": {
+          const className = getHtmlAttribute(rawOpen, "class") ?? "";
+          const dataHref = getHtmlAttribute(rawOpen, "data-href");
+          const href = getHtmlAttribute(rawOpen, "href");
+          if (dataHref && /\binternal-link\b/.test(className)) {
+            const label = collectHtmlText(children).trim();
+            return label && label !== dataHref ? `[[${dataHref}|${label}]]` : `[[${dataHref}]]`;
+          }
+          if (href) return `[${inner || href}](${href})`;
+          return inner;
+        }
+        case "span":
+        case "sup":
+        case "sub":
+        case "kbd":
+        case "small":
+          return `${rawOpen}${inner}</${tag}>`;
+        default:
+          return `${rawOpen}${inner}${tag ? `</${tag}>` : ""}`;
+      }
+    })
+    .join("");
+}
+
+/** 把本插件生成的行内 HTML（strong/em/del/mark/code/a/br…）还原为 Markdown，已有 span 原样保留。 */
+function htmlToMarkdown(html: string): string {
+  return renderHtmlNodesToMarkdown(parseInlineHtmlFragment(html));
+}
+
+function containsInlineMath(text: string): boolean {
+  if (text.includes("$$")) return true;
+  const pattern = /(^|[^\\$])\$(?!\$)([^$\n]*?)\$/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text))) {
+    const inner = match[2];
+    if (inner.length > 0 && !/^\s/.test(inner) && !/\s$/.test(inner)) return true;
+  }
+  return false;
+}
+
+/** 检查段落内容里是否存在 HTML 块会破坏/降级的行内语法；返回首个不支持原因或 null。 */
+function detectInlineUnsupported(lines: string[]): AlignmentSkipReason | null {
+  const raw = lines.join("\n");
+  const noCode = raw.replace(/(`+)([^`\n]*?)\1/g, " ");
+  if (/!\[\[/.test(noCode) || /!\[[^\]]*\]\(/.test(noCode) || /<\s*img\b/i.test(noCode)) return "embed";
+  if (/\[\^[^\]]+\]/.test(noCode)) return "footnote";
+  if (/%%/.test(noCode)) return "comment";
+  if (/<!--|<\?|<!\[CDATA\[/.test(noCode)) return "html";
+  if (containsInlineMath(noCode.replace(/\\\$/g, " "))) return "math";
+
+  const noAutolinks = noCode.replace(/<((?:https?:\/\/|mailto:)[^<>\s]+)>/gi, " ");
+  const tagRe = /<\/?([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*>/g;
+  let match: RegExpExecArray | null;
+  while ((match = tagRe.exec(noAutolinks))) {
+    if (!ALLOWED_INLINE_TAGS.has(match[1].toLowerCase())) return "html";
+  }
+
+  const prose = noAutolinks
+    .replace(/\[\[[^\]\n]*\]\]/g, " ")
+    .replace(/\]\([^)\n]*\)/g, "]")
+    .replace(/<\/?[a-zA-Z][^>]*>/g, " ");
+  const tagCheckRe = /(^|\s)#([^\s#]+)/g;
+  while ((match = tagCheckRe.exec(prose))) {
+    const candidate = match[2].replace(/[，。、；：！？,.!?;:)\]}】》"']+$/u, "");
+    if (!candidate) continue;
+    if (!/[^\d]/.test(candidate)) continue;
+    if (!/^[\p{L}\p{N}_/-]/u.test(candidate)) continue;
+    return "tag";
+  }
+  return null;
+}
+
+function isTableDelimiter(line: string): boolean {
+  if (!line.includes("|") || !line.includes("-")) return false;
+  let cells = line.trim().split("|");
+  if (cells.length > 1 && cells[0].trim() === "") cells = cells.slice(1);
+  if (cells.length > 1 && cells[cells.length - 1].trim() === "") cells = cells.slice(0, -1);
+  return cells.length >= 1 && cells.every((cell) => /^\s*:?-{3,}:?\s*$/.test(cell));
+}
+
+function isSetextUnderline(line: string): boolean {
+  return /^\s{0,3}(?:=+|-+)\s*$/.test(line);
+}
+
+function isHtmlBlockStart(line: string): boolean {
+  const trimmed = line.replace(/^ {0,3}/, "");
+  if (!trimmed.startsWith("<")) return false;
+  if (/^<!--/.test(trimmed) || /^<\?/.test(trimmed) || /^<![A-Z]/.test(trimmed) || /^<!\[CDATA\[/.test(trimmed)) {
+    return true;
+  }
+  const match = trimmed.match(/^<([a-zA-Z][a-zA-Z0-9-]*)(?:\s|\/?>|$)/);
+  return Boolean(match && HTML_BLOCK_TAGS.has(match[1].toLowerCase()));
+}
+
+function startsNewMarkdownBlock(line: string): boolean {
+  return (
+    /^\s{0,3}#{1,6}(?:\s+|$)/.test(line) ||
+    /^\s{0,3}(?:`{3,}|~{3,})/.test(line) ||
+    /^\s{0,3}>/.test(line) ||
+    /^\s{0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(line) ||
+    /^\s*(?:[-+*]|\d+[.)])\s+/.test(line) ||
+    /^\s{0,3}\[\^[^\]]+\]:/.test(line) ||
+    /^\s{0,3}\$\$/.test(line) ||
+    isHtmlBlockStart(line)
+  );
+}
+
+/** 把整篇文档切成 Markdown 块（空行不产生块），用于确定对齐作用范围与跳过不支持的结构。 */
+function scanDocumentBlocks(lines: string[]): ScannedBlock[] {
+  const blocks: ScannedBlock[] = [];
+  let frontmatterEnd = -1;
+  if (lines.length > 0 && lines[0].trim() === "---") {
+    for (let index = 1; index < lines.length; index += 1) {
+      const trimmed = lines[index].trim();
+      if (trimmed === "---" || trimmed === "...") {
+        frontmatterEnd = index;
+        break;
+      }
+    }
+  }
+
+  let index = 0;
+  while (index < lines.length) {
+    const line = lines[index];
+    if (frontmatterEnd >= 0 && index <= frontmatterEnd) {
+      blocks.push({
+        kind: "frontmatter",
+        startLine: 0,
+        endLine: frontmatterEnd,
+        lines: lines.slice(0, frontmatterEnd + 1),
+        skip: "frontmatter",
+      });
+      index = frontmatterEnd + 1;
+      continue;
+    }
+    if (!line.trim()) {
+      index += 1;
+      continue;
+    }
+
+    const fence = line.match(/^\s{0,3}(`{3,}|~{3,})/);
+    if (fence) {
+      const marker = fence[1][0];
+      const length = fence[1].length;
+      const closeRe = new RegExp(`^\\s{0,3}${marker === "`" ? "`" : "~"}{${length},}\\s*$`);
+      let end = index + 1;
+      while (end < lines.length && !closeRe.test(lines[end])) end += 1;
+      if (end >= lines.length) end = lines.length - 1;
+      blocks.push({ kind: "code", startLine: index, endLine: end, lines: lines.slice(index, end + 1), skip: "code" });
+      index = end + 1;
+      continue;
+    }
+
+    if (/^\s{0,3}\$\$/.test(line)) {
+      const afterFirst = line.replace(/^\s*\$\$/, "");
+      let end = index;
+      if (!afterFirst.includes("$$")) {
+        end = index + 1;
+        while (end < lines.length && !lines[end].includes("$$")) end += 1;
+        if (end >= lines.length) end = lines.length - 1;
+      }
+      blocks.push({ kind: "math", startLine: index, endLine: end, lines: lines.slice(index, end + 1), skip: "math" });
+      index = end + 1;
+      continue;
+    }
+
+    const heading = line.match(/^\s{0,3}(#{1,6})(?:\s+|$)/);
+    if (heading) {
+      blocks.push({ kind: "heading", startLine: index, endLine: index, lines: [line], level: heading[1].length });
+      index += 1;
+      continue;
+    }
+
+    if (/^\s{0,3}>/.test(line)) {
+      let end = index;
+      while (end + 1 < lines.length && lines[end + 1].trim() !== "") end += 1;
+      blocks.push({ kind: "quote", startLine: index, endLine: end, lines: lines.slice(index, end + 1), skip: "quote" });
+      index = end + 1;
+      continue;
+    }
+
+    if (/^\s{0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(line)) {
+      blocks.push({ kind: "divider", startLine: index, endLine: index, lines: [line], skip: "divider" });
+      index += 1;
+      continue;
+    }
+
+    if (/^\s*(?:[-+*]|\d+[.)])\s+/.test(line)) {
+      let end = index;
+      while (end + 1 < lines.length && lines[end + 1].trim() !== "") end += 1;
+      blocks.push({ kind: "list", startLine: index, endLine: end, lines: lines.slice(index, end + 1), skip: "list" });
+      index = end + 1;
+      continue;
+    }
+
+    if (/^\s{0,3}\[\^[^\]]+\]:/.test(line)) {
+      let end = index;
+      while (end + 1 < lines.length && lines[end + 1].trim() !== "") end += 1;
+      blocks.push({ kind: "footnote", startLine: index, endLine: end, lines: lines.slice(index, end + 1), skip: "footnote" });
+      index = end + 1;
+      continue;
+    }
+
+    if (line.includes("|") && index + 1 < lines.length && isTableDelimiter(lines[index + 1])) {
+      let end = index + 1;
+      while (end + 1 < lines.length && lines[end + 1].trim() !== "" && lines[end + 1].includes("|")) end += 1;
+      blocks.push({ kind: "table", startLine: index, endLine: end, lines: lines.slice(index, end + 1), skip: "table" });
+      index = end + 1;
+      continue;
+    }
+
+    if (isHtmlBlockStart(line)) {
+      const aligned = parseAlignedBlockLine(line);
+      if (aligned && aligned.alignment !== null) {
+        blocks.push({ kind: "aligned", startLine: index, endLine: index, lines: [line], aligned });
+        index += 1;
+        continue;
+      }
+      let end = index;
+      while (end + 1 < lines.length && lines[end + 1].trim() !== "") end += 1;
+      const skip: AlignmentSkipReason = /<\s*(?:img|iframe|video|audio|embed|object)\b/i.test(line) ? "embed" : "html";
+      blocks.push({ kind: "html", startLine: index, endLine: end, lines: lines.slice(index, end + 1), skip });
+      index = end + 1;
+      continue;
+    }
+
+    if (/^(?: {4}|\t)/.test(line)) {
+      let end = index;
+      while (end + 1 < lines.length && lines[end + 1].trim() !== "") end += 1;
+      blocks.push({ kind: "code", startLine: index, endLine: end, lines: lines.slice(index, end + 1), skip: "code" });
+      index = end + 1;
+      continue;
+    }
+
+    let end = index;
+    while (end + 1 < lines.length) {
+      const next = lines[end + 1];
+      if (!next.trim()) break;
+      if (isSetextUnderline(next)) break;
+      if (startsNewMarkdownBlock(next)) break;
+      end += 1;
+    }
+    if (end + 1 < lines.length && isSetextUnderline(lines[end + 1])) {
+      const marker = lines[end + 1].trim()[0] === "=" ? "=" : "-";
+      blocks.push({
+        kind: "setext-heading",
+        startLine: index,
+        endLine: end + 1,
+        lines: lines.slice(index, end + 1),
+        level: marker === "=" ? 1 : 2,
+      });
+      index = end + 2;
+      continue;
+    }
+    blocks.push({ kind: "paragraph", startLine: index, endLine: end, lines: lines.slice(index, end + 1) });
+    index = end + 1;
+  }
+  return blocks;
+}
+
+function readEditorLines(editor: Editor): string[] {
+  const lines: string[] = [];
+  const last = editor.lastLine();
+  for (let line = 0; line <= last; line += 1) lines.push(editor.getLine(line));
+  return lines;
+}
+
+function headingContentText(line: string): string {
+  return line.replace(/^\s{0,3}#{1,6}(?:\s+|$)/, "");
+}
+
+function blockMarkdownContent(block: ScannedBlock): { lines: string[]; level: number; contentStart: number } | null {
+  if (block.kind === "paragraph") return { lines: block.lines, level: 0, contentStart: 0 };
+  if (block.kind === "heading") {
+    const content = headingContentText(block.lines[0]);
+    return {
+      lines: [content],
+      level: block.level ?? 0,
+      contentStart: block.lines[0].length - content.length,
+    };
+  }
+  if (block.kind === "setext-heading") return { lines: block.lines, level: block.level ?? 1, contentStart: 0 };
+  return null;
+}
+
+function selectionLastLine(from: { line: number; ch: number }, to: { line: number; ch: number }, selection: string): number {
+  const hasSelection = selection.length > 0 || from.line !== to.line || from.ch !== to.ch;
+  return hasSelection && to.ch === 0 && to.line > from.line ? to.line - 1 : to.line;
+}
+
+function blocksForRange(editor: Editor): { lines: string[]; blocks: ScannedBlock[]; from: { line: number; ch: number }; to: { line: number; ch: number }; selection: string } {
+  const from = editor.getCursor("from");
+  const to = editor.getCursor("to");
+  const selection = editor.getSelection();
+  const lastLine = selectionLastLine(from, to, selection);
+  const lines = readEditorLines(editor);
+  const all = scanDocumentBlocks(lines);
+  const blocks = all.filter((block) => block.endLine >= from.line && block.startLine <= lastLine);
+  return { lines, blocks, from, to, selection };
+}
+
+function unwrapAlignedBlock(parsed: ParsedAlignedBlock, transform: (inner: string) => string): string {
+  const content = transform(parsed.inner);
+  if (parsed.tag.startsWith("h")) {
+    return `${"#".repeat(Number(parsed.tag.slice(1)))} ${content}`;
+  }
+  return content;
+}
+
+function cleanSpanTags(text: string): string {
+  let cleaned = text;
+  let previous: string;
+  do {
+    previous = cleaned;
+    cleaned = cleaned.replace(/<span\b[^>]*>([\s\S]*?)<\/span>/gi, "$1");
+  } while (cleaned !== previous);
+  return cleaned;
+}
+
+interface LineRangeEdit {
+  startLine: number;
+  endLine: number;
+  text: string;
+  mapCursor?: (ch: number) => number;
+}
+
+interface TextChange {
+  from: { line: number; ch: number };
+  to: { line: number; ch: number };
+  text: string;
+}
+
+/** obsidian 的 Editor.transaction 能把多处改动合成一步（一次撤销全部还原）；没有时按逆序逐条替换。 */
+function applyChanges(editor: Editor, changes: TextChange[]): void {
+  const tx = (editor as unknown as { transaction?: (tx: { changes: TextChange[] }) => void }).transaction;
+  if (typeof tx === "function") {
+    tx.call(editor, { changes });
+    return;
+  }
+  for (let i = changes.length - 1; i >= 0; i -= 1) {
+    editor.replaceRange(changes[i].text, changes[i].from, changes[i].to);
+  }
+}
+
+/** 逆序替换若干行区间；按选区或光标换算最终位置（与 applyAlignment 的行号换算一致）。 */
+function applyLineRangeEdits(
+  editor: Editor,
+  lines: string[],
+  edits: LineRangeEdit[],
+  from: { line: number; ch: number },
+  hasSelection: boolean,
+): void {
+  if (!edits.length) return;
+  const sorted = [...edits].sort((a, b) => a.startLine - b.startLine);
+  const deltas = sorted.map((edit) => edit.text.split("\n").length - (edit.endLine - edit.startLine + 1));
+  applyChanges(
+    editor,
+    sorted.map((edit) => ({
+      from: { line: edit.startLine, ch: 0 },
+      to: { line: edit.endLine, ch: lines[edit.endLine].length },
+      text: edit.text,
+    })),
+  );
+  const finalStartLine = (edit: LineRangeEdit): number => {
+    let shift = 0;
+    for (let i = 0; i < sorted.length; i += 1) {
+      if (sorted[i].startLine < edit.startLine) shift += deltas[i];
+    }
+    return edit.startLine + shift;
+  };
+  if (hasSelection) {
+    const first = sorted[0];
+    const last = sorted[sorted.length - 1];
+    const lastParts = last.text.split("\n");
+    editor.setSelection(
+      { line: finalStartLine(first), ch: 0 },
+      { line: finalStartLine(last) + lastParts.length - 1, ch: lastParts[lastParts.length - 1].length },
+    );
+    return;
+  }
+  const edit = sorted.find((item) => item.startLine <= from.line && from.line <= item.endLine);
+  if (!edit) {
+    editor.setCursor(from);
+    return;
+  }
+  const parts = edit.text.split("\n");
+  const mapped = edit.mapCursor ? edit.mapCursor(from.ch) : from.ch;
+  editor.setCursor({
+    line: finalStartLine(edit),
+    ch: Math.max(0, Math.min(mapped, parts[0].length)),
+  });
+}
+
+function alignedBlockPrefix(parsed: ParsedAlignedBlock): string {
+  return parsed.tag.startsWith("h") ? `${"#".repeat(Number(parsed.tag.slice(1)))} ` : "";
+}
+
+function cleanAlignedBlock(block: ScannedBlock, mode: "align" | "html" | "all"): string | null {
+  const parsed = block.aligned;
+  if (!parsed) return null;
+  if (mode === "align") {
+    const stripped = removeStylePropertyFromOpeningTag(parsed.rawOpen, "text-align");
+    if (stripped.remainingStyle || stripped.hasOtherAttributes) {
+      return `${stripped.open}${parsed.inner}${parsed.closeTag}`;
+    }
+    return unwrapAlignedBlock(parsed, (inner) => htmlToMarkdown(inner));
+  }
+  if (mode === "html") {
+    return unwrapAlignedBlock(parsed, (inner) => cleanSpanTags(htmlToMarkdown(inner)));
+  }
+  return stripFormattingText(unwrapAlignedBlock(parsed, (inner) => htmlToMarkdown(inner)));
+}
+
+/** 光标所在段落的对齐状态；只读显式写在整段 HTML 块上的 text-align。 */
+export function getAlignmentState(editor: Editor): AlignmentState {
+  const cursor = editor.getCursor();
+  const line = editor.getLine(cursor.line) ?? "";
+  const parsed = parseAlignedBlockLine(line);
+  if (parsed && parsed.alignment) return { alignment: parsed.alignment, explicit: true };
+  return { alignment: "left", explicit: false };
+}
+
+function collectSupportedBlocks(blocks: ScannedBlock[]): {
+  supported: ScannedBlock[];
+  skipped: AlignmentSkipReason[];
+} {
+  const supported: ScannedBlock[] = [];
+  const skipped: AlignmentSkipReason[] = [];
+  const addSkip = (reason: AlignmentSkipReason): void => {
+    if (!skipped.includes(reason)) skipped.push(reason);
+  };
+  for (const block of blocks) {
+    if (block.kind === "aligned") {
+      supported.push(block);
+      continue;
+    }
+    const content = blockMarkdownContent(block);
+    if (!content) {
+      addSkip(block.skip ?? "html");
+      continue;
+    }
+    const reason = detectInlineUnsupported(content.lines);
+    if (reason) {
+      addSkip(reason);
+      continue;
+    }
+    supported.push(block);
+  }
+  return { supported, skipped };
+}
+
+/** 当前选区/光标涉及的段是否都已是目标对齐（用于再次点击当前项时切回默认）。 */
+export function isAlignmentAppliedToSelection(editor: Editor, target: Exclude<TextAlignment, "left">): boolean {
+  const { blocks } = blocksForRange(editor);
+  const { supported } = collectSupportedBlocks(blocks);
+  if (!supported.length) return false;
+  return supported.every((block) => block.kind === "aligned" && block.aligned?.alignment === target);
+}
+
+interface AlignmentEdit {
+  block: ScannedBlock;
+  startLine: number;
+  endLine: number;
+  text: string;
+  mode: "update" | "convert" | "clear";
+  leadingLines: number;
+  oldOpenLength?: number;
+  newOpenLength?: number;
+  openingLength?: number;
+  innerLength?: number;
+  oldContentStart?: number;
+  unwrapPrefixLength?: number;
+}
+
+/**
+ * 给光标所在段落或选区覆盖的段落设置对齐；target = "left" 表示清除对齐恢复默认。
+ * 正常段落写成 `<div style="text-align: …">…</div>`，标题写成 `<h2 style="text-align: …">…</h2>`；
+ * 列表、引用、表格、代码块、含标签/公式/嵌入/脚注等的段落跳过并在 skipped 中返回原因。
+ */
+export function applyAlignment(editor: Editor, target: TextAlignment): AlignmentOutcome {
+  const { lines, blocks, from, to, selection } = blocksForRange(editor);
+  if (!blocks.length) return { applied: 0, skipped: [] };
+  const { supported, skipped } = collectSupportedBlocks(blocks);
+  const edits: AlignmentEdit[] = [];
+
+  for (const block of supported) {
+    if (block.kind === "aligned" && block.aligned) {
+      const parsed = block.aligned;
+      if (target === "left") {
+        const stripped = removeStylePropertyFromOpeningTag(parsed.rawOpen, "text-align");
+        if (stripped.remainingStyle || stripped.hasOtherAttributes) {
+          edits.push({
+            block,
+            startLine: block.startLine,
+            endLine: block.endLine,
+            text: `${stripped.open}${parsed.inner}${parsed.closeTag}`,
+            mode: "update",
+            leadingLines: 0,
+            oldOpenLength: parsed.rawOpen.length,
+            newOpenLength: stripped.open.length,
+          });
+        } else {
+          const prefix = parsed.tag.startsWith("h") ? `${"#".repeat(Number(parsed.tag.slice(1)))} ` : "";
+          const content = htmlToMarkdown(parsed.inner);
+          edits.push({
+            block,
+            startLine: block.startLine,
+            endLine: block.endLine,
+            text: `${prefix}${content}`,
+            mode: "clear",
+            leadingLines: 0,
+            oldOpenLength: parsed.rawOpen.length,
+            unwrapPrefixLength: prefix.length,
+          });
+        }
+      } else if (parsed.alignment !== target) {
+        const nextOpen = applyDeclarationsToOpeningTag(parsed.rawOpen, [`text-align: ${target}`]);
+        edits.push({
+          block,
+          startLine: block.startLine,
+          endLine: block.endLine,
+          text: `${nextOpen}${parsed.inner}${parsed.closeTag}`,
+          mode: "update",
+          leadingLines: 0,
+          oldOpenLength: parsed.rawOpen.length,
+          newOpenLength: nextOpen.length,
+        });
+      }
+      continue;
+    }
+
+    const content = blockMarkdownContent(block);
+    if (!content) continue;
+    if (target === "left") continue;
+    const innerHtml = renderBlockContentToHtml(content.lines);
+    const htmlLine = content.level > 0
+      ? `<h${content.level} style="text-align: ${target}">${innerHtml}</h${content.level}>`
+      : `<div style="text-align: ${target}">${innerHtml}</div>`;
+    const openEnd = findHtmlTagEnd(htmlLine, 0);
+    const openingLength = openEnd > 0 ? openEnd : htmlLine.indexOf(">") + 1;
+    const beforeBlank = block.startLine > 0 && lines[block.startLine - 1].trim() !== "";
+    const afterBlank = block.endLine < lines.length - 1 && lines[block.endLine + 1].trim() !== "";
+    edits.push({
+      block,
+      startLine: block.startLine,
+      endLine: block.endLine,
+      text: `${beforeBlank ? "\n" : ""}${htmlLine}${afterBlank ? "\n" : ""}`,
+      mode: "convert",
+      leadingLines: beforeBlank ? 1 : 0,
+      openingLength,
+      innerLength: innerHtml.length,
+      oldContentStart: content.contentStart,
+    });
+  }
+
+  if (!edits.length) return { applied: 0, skipped };
+
+  const deltas = edits.map((edit) => edit.text.split("\n").length - (edit.endLine - edit.startLine + 1));
+  applyChanges(
+    editor,
+    edits.map((edit) => ({
+      from: { line: edit.startLine, ch: 0 },
+      to: { line: edit.endLine, ch: lines[edit.endLine].length },
+      text: edit.text,
+    })),
+  );
+
+  const finalStartLine = (edit: AlignmentEdit): number => {
+    let shift = 0;
+    for (let i = 0; i < edits.length; i += 1) {
+      if (edits[i].startLine < edit.startLine) shift += deltas[i];
+    }
+    return edit.startLine + shift + edit.leadingLines;
+  };
+  const contentLinesOf = (edit: AlignmentEdit): string[] => {
+    let text = edit.text;
+    for (let i = 0; i < edit.leadingLines; i += 1) {
+      if (text.startsWith("\n")) text = text.slice(1);
+    }
+    const parts = text.split("\n");
+    while (parts.length > 1 && parts[parts.length - 1] === "") parts.pop();
+    return parts;
+  };
+
+  const hasSelection = selection.length > 0 || from.line !== to.line || from.ch !== to.ch;
+  if (hasSelection) {
+    const first = edits[0];
+    const last = edits[edits.length - 1];
+    const lastLines = contentLinesOf(last);
+    editor.setSelection(
+      { line: finalStartLine(first), ch: 0 },
+      {
+        line: finalStartLine(last) + lastLines.length - 1,
+        ch: lastLines[lastLines.length - 1]?.length ?? 0,
+      },
+    );
+  } else {
+    const edit = edits.find((item) => item.block.startLine <= from.line && from.line <= item.block.endLine);
+    if (edit) {
+      const newStart = finalStartLine(edit);
+      const lineText = contentLinesOf(edit)[0] ?? "";
+      let ch: number;
+      if (edit.mode === "convert") {
+        const oldOffset = Math.max(0, from.ch - (edit.oldContentStart ?? 0));
+        ch = (edit.openingLength ?? 0) + Math.min(oldOffset, edit.innerLength ?? 0);
+      } else if (edit.mode === "update") {
+        const delta = (edit.newOpenLength ?? 0) - (edit.oldOpenLength ?? 0);
+        ch = from.ch >= (edit.oldOpenLength ?? 0) ? from.ch + delta : from.ch;
+      } else {
+        const oldOffset = Math.max(0, from.ch - (edit.oldOpenLength ?? 0));
+        const prefix = edit.unwrapPrefixLength ?? 0;
+        const innerLength = Math.max(0, lineText.length - prefix);
+        ch = prefix + Math.min(oldOffset, innerLength);
+      }
+      editor.setCursor({ line: newStart, ch: Math.max(0, Math.min(ch, lineText.length)) });
+    }
+  }
+
+  return { applied: edits.length, skipped };
 }
 
 export interface HistoryAvailability {

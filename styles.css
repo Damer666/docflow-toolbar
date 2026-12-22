@@ -448,6 +448,78 @@
   color: var(--docflow-muted);
 }
 
+/* ══════════════ 段落对齐下拉（复用段落下拉结构：图标 + 箭头） ══════════════ */
+.docflow-align-control .docflow-heading-trigger {
+  width: auto;
+  min-width: 46px;
+  padding: 0 6px 0 9px;
+  gap: 4px;
+  justify-content: space-between;
+}
+
+.docflow-align-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  color: var(--docflow-text);
+}
+
+.docflow-align-glyph svg {
+  width: var(--docflow-icon-size);
+  height: var(--docflow-icon-size);
+  stroke-width: 2;
+}
+
+/* 无显式对齐（默认左对齐）时图标用弱化色，与字号参考值的处理一致 */
+.docflow-align-control.is-derived .docflow-align-glyph {
+  color: var(--docflow-muted);
+}
+
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-align-control button.docflow-heading-trigger:hover .docflow-align-glyph,
+:is(.docflow-toolbar, .docflow-floating-toolbar) .docflow-align-control.is-open button.docflow-heading-trigger .docflow-align-glyph {
+  color: inherit;
+}
+
+.docflow-align-menu {
+  min-width: 132px;
+}
+
+.docflow-align-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.docflow-align-option-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--docflow-muted);
+}
+
+.docflow-align-option-icon svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+}
+
+.docflow-heading-control .docflow-heading-menu button.docflow-align-option:hover .docflow-align-option-icon {
+  color: var(--docflow-text);
+}
+
+.docflow-heading-control .docflow-heading-menu button.docflow-align-option.is-selected .docflow-align-option-icon,
+.docflow-heading-control .docflow-heading-menu button.docflow-align-option.is-selected:hover .docflow-align-option-icon {
+  color: var(--docflow-accent);
+}
+
 /* ══════════════ 颜色控件（圆角筹码外框 + 图标下方色条） ══════════════ */
 .docflow-color-control {
   position: relative;
@@ -848,6 +920,12 @@
 .docflow-compact .docflow-size-control .docflow-heading-trigger {
   width: 56px;
   height: 28px;
+}
+
+.docflow-compact .docflow-align-control .docflow-heading-trigger {
+  width: auto;
+  min-width: 38px;
+  padding: 0 4px 0 6px;
 }
 
 .docflow-compact .docflow-separator {
@@ -1256,6 +1334,11 @@
     width: 62px;
   }
 
+  .docflow-toolbar.docflow-compact .docflow-align-control .docflow-heading-trigger {
+    width: auto;
+    min-width: 44px;
+  }
+
   .docflow-toolbar.docflow-compact .docflow-color-main {
     flex-basis: 36px;
   }
@@ -1301,6 +1384,12 @@
   padding: 0 4px;
 }
 
+.docflow-toolbar.docflow-cramped .docflow-align-control .docflow-heading-trigger {
+  width: auto;
+  min-width: 34px;
+  padding: 0 4px 0 6px;
+}
+
 .docflow-toolbar.docflow-cramped .docflow-more > .docflow-toolbar-button {
   width: auto;
   min-width: 28px;
@@ -1318,6 +1407,10 @@
 
 .docflow-toolbar.docflow-cramped .docflow-heading-menu {
   min-width: 160px;
+}
+
+.docflow-toolbar.docflow-cramped .docflow-align-menu {
+  min-width: 132px;
 }
 
 /* ══════════════ 减少动效偏好：系统开启「减少动态效果」时关闭过渡与动画 ══════════════ */

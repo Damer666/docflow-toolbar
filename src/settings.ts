@@ -21,7 +21,7 @@ export interface DocToolbarSettings {
   buttons: ButtonPrefs;
 }
 
-export type ButtonKind = "icon" | "heading" | "size" | "text-color" | "highlight-bg" | "clear-html" | "more";
+export type ButtonKind = "icon" | "heading" | "align" | "size" | "text-color" | "highlight-bg" | "clear-html" | "more";
 
 export interface ButtonCatalogItem {
   id: string;
@@ -40,6 +40,7 @@ export const TOP_BUTTONS: ButtonCatalogItem[] = [
   { id: "undo", group: 0, zh: "撤销", en: "Undo", kind: "icon", icon: "undo-2" },
   { id: "redo", group: 0, zh: "重做", en: "Redo", kind: "icon", icon: "redo-2" },
   { id: "heading", group: 1, zh: "段落样式", en: "Paragraph style", kind: "heading" },
+  { id: "align", group: 1, zh: "对齐（HTML）", en: "Alignment (HTML)", kind: "align" },
   { id: "size", group: 2, zh: "字号（HTML）", en: "Font size (HTML)", kind: "size" },
   { id: "text-color", group: 2, zh: "字体颜色（HTML）", en: "Text color (HTML)", kind: "text-color" },
   { id: "highlight-bg", group: 2, zh: "高亮 / 背景色（HTML）", en: "Highlight / background (HTML)", kind: "highlight-bg" },
@@ -92,6 +93,14 @@ export function buttonLabel(item: ButtonCatalogItem, lang: "zh" | "en"): string 
   return lang === "zh" ? item.zh : item.en;
 }
 
+/**
+ * 新增按钮在老用户已保存的顺序里缺失时的落位锚点：插到锚点按钮后面，
+ * 而不是一律追加到末尾（否则「对齐」会跑到「更多」旁边）。
+ */
+const NEW_BUTTON_ANCHOR: Record<string, string> = {
+  align: "heading",
+};
+
 function mergeOrder(catalog: ButtonCatalogItem[], raw: unknown): string[] {
   const known = catalog.map((item) => item.id);
   const out: string[] = [];
@@ -100,7 +109,13 @@ function mergeOrder(catalog: ButtonCatalogItem[], raw: unknown): string[] {
       if (typeof value === "string" && known.includes(value) && !out.includes(value)) out.push(value);
     }
   }
-  for (const id of known) if (!out.includes(id)) out.push(id);
+  for (const id of known) {
+    if (out.includes(id)) continue;
+    const anchor = NEW_BUTTON_ANCHOR[id];
+    const anchorIndex = anchor ? out.indexOf(anchor) : -1;
+    if (anchorIndex >= 0) out.splice(anchorIndex + 1, 0, id);
+    else out.push(id);
+  }
   return out;
 }
 
@@ -132,6 +147,7 @@ export function defaultButtonPrefs(): ButtonPrefs {
 export type ButtonPreset = "minimal" | "standard" | "full";
 
 const MINIMAL_TOP_HIDDEN = [
+  "align",
   "size",
   "clear-html-style",
   "inline-code",
@@ -207,6 +223,7 @@ export function normalizeSettings(raw: unknown): DocToolbarSettings {
 /** 模式相关可用性：HTML 增强 / Markdown 原生高亮 / 更多菜单随对应开关显隐。 */
 export function itemAvailable(id: string, settings: DocToolbarSettings): boolean {
   if (
+    id === "align" ||
     id === "size" ||
     id === "text-color" ||
     id === "highlight-bg" ||

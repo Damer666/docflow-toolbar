@@ -34,6 +34,7 @@ A lightweight, handy editing toolbar for Obsidian. Common formatting actions are
 Enable **HTML enhanced formatting** in the plugin settings to use:
 
 - Font size (same dropdown style as Paragraph style and Font color; shows the current size following the cursor, and the reference size of the body text or heading under the cursor; choose "Default" to clear)
+- **Paragraph alignment** (dropdown to the right of Paragraph style, with Align left / Center / Align right / Justify icons; the icon follows the paragraph under the cursor and dims when the alignment is the default left): an aligned paragraph is written as a single HTML block — `<div style="text-align: …">…</div>` for body text or `<h2 style="text-align: …">…</h2>` for a heading. Inline Markdown inside the paragraph (bold, italic, strikethrough, highlight, inline code, links, wikilinks and existing `<span>` colors) is converted to the equivalent HTML. Clicking the active alignment again — or choosing Align left — unwraps the block back to plain Markdown, and one undo restores the previous state. Selecting several paragraphs aligns all of them at once. List items, blockquotes, tables, code blocks, math, footnotes, embeds, paragraphs containing `#tags` and existing HTML blocks are left untouched and listed in a notice instead.
 - Font color with 60 built-in swatches and custom colors; the color bar is synchronized between the top toolbar and the floating toolbar in both directions
 - Highlight / background color with common swatches and custom colors, also synchronized between both toolbars
 - **Recently used colors** are saved per palette (text color and highlight are tracked separately) and survive restarts; they are stored in the plugin's `data.json` as plain `#rrggbb` values
@@ -42,7 +43,7 @@ Enable **HTML enhanced formatting** in the plugin settings to use:
 - **Custom color** entry is a single round "+" button either way (text color and highlight); "Reset to default" clears the color / highlight
 - Recently used colors, presets, and custom colors are kept in the same palette, with a divider between "Recently used" and the fixed swatches
 
-Enhanced HTML formatting uses `<span style="...">` and native inline HTML tags supported by Obsidian. Outside Obsidian, some Markdown editors may not render these styles fully.
+Enhanced HTML formatting uses `<span style="...">` and native inline HTML tags supported by Obsidian. Alignment turns a paragraph into an HTML block (`<div>` / `<h1>`–`<h6>` with `text-align`), which is the part with the largest trade-off: it renders in Obsidian's Live Preview and Reading view, but outside Obsidian some Markdown editors may not render aligned blocks fully, and Markdown syntax inside the block is stored as HTML. Choosing Align left, Clear formatting or Remove HTML styles unwraps the block back to Markdown.
 
 Selections spanning multiple lines or paragraphs are split per line so each line is styled independently; heading, blockquote and list prefixes are never wrapped inside style tags.
 
@@ -81,13 +82,14 @@ Common actions are registered as Obsidian commands, so you can bind any of them 
 - Undo / Redo, Bold, Italic, Underline, Strikethrough, Highlight, Inline code, Superscript, Subscript, Clear formatting, Format painter, etc.
 - Paragraph / Heading 1–6, Bulleted list, Numbered list, Checklist, Blockquote, Insert link, Insert wikilink, Insert footnote, Toggle comment, Remove link
 - Text color: apply current text color; Highlight: apply current highlight color; Remove HTML text styles
+- Alignment: Align left, Center, Align right, Justify
 - Toggle compact mode; Toggle selection floating toolbar
 
 When a command already has a hotkey bound, the tooltip of the matching toolbar button shows it, e.g. "Bold (Ctrl+Shift+B)". The hints refresh after you change hotkeys.
 
 ### Keyboard operation
 
-- **Dropdowns** (Paragraph style, Font size, and the color palettes): press `Enter` / `Space` to open, `↑` / `↓` to move, `Home` / `End` to jump to the first / last item, `Enter` to choose, `Esc` to close and return focus to the trigger.
+- **Dropdowns** (Paragraph style, Alignment, Font size, and the color palettes): press `Enter` / `Space` to open, `↑` / `↓` to move, `Home` / `End` to jump to the first / last item, `Enter` to choose, `Esc` to close and return focus to the trigger.
 - **Color palettes**: when opened from the keyboard, focus starts on the current swatch; arrow keys move within the same grid section (Recently used and fixed swatches do not cross over) and skip disabled items.
 
 ### Interface language
@@ -125,10 +127,10 @@ The settings page is grouped into five sections:
   - **Compact mode**: shrink buttons and spacing so more fit on one row.
   - **Sticky toolbar**: keep the toolbar pinned at the top while scrolling the document.
 - **Features**
-  - **HTML enhanced formatting**: enable font size, font color and background color.
+  - **HTML enhanced formatting**: enable font size, font color, background color and paragraph alignment.
   - **Selection floating toolbar**: show quick formatting tools when text is selected.
   - **Show more formatting**: show entries such as code block, callout, horizontal rule, list indentation, superscript/subscript, date & time, footnote, comment and remove link.
-  - **Follow current formatting**: synchronize button states, font size and cursor colors with the cursor position.
+  - **Follow current formatting**: synchronize button states, alignment, font size and cursor colors with the cursor position.
 - **Button layout**: Top toolbar buttons / Selection floating toolbar buttons (drag to reorder, tick to show); Reset button layout.
 - **Other**: Remount toolbar; Reset to defaults.
 
@@ -157,6 +159,7 @@ node test-inline-span.cjs
 node test-color-cursor.cjs
 node test-settings.cjs
 node test-history.cjs
+node test-align.cjs
 ```
 
 ## Privacy
@@ -177,7 +180,7 @@ DocFlow Toolbar does not collect, upload or analyze any note content. All format
 
 **基础格式**：撤销与重做（没有可撤销 / 可重做的历史时对应按钮自动置灰）；正文与 1–6 级标题；加粗、斜体、下划线、删除线；高亮与行内代码；无序列表、有序列表、待办事项与引用；链接、双链、附件与表格；代码块、提示框与分割线；上标与下标；脚注（自动编号并在文末生成对应定义）；注释（`%%...%%`，可切换显示/隐藏）；插入当前日期与时间；移除链接并保留显示文字。
 
-**HTML 增强格式**（需在插件设置中开启）：字号（下拉样式与段落样式、字体颜色一致，随光标同步显示当前字号，选「默认」可清除）；字体颜色（内置 60 色色板与自定义颜色，顶栏与浮动栏的色条双向联动）；高亮与背景颜色（常用色板与自定义颜色，同样双向联动）；**最近使用颜色**按色板分别保存（字体色与高亮色互不干扰），重启后仍保留（写入插件 `data.json`，仅存 `#rrggbb`）；**当前色选中环**：与当前颜色一致的色块带强调色描边，一眼看出正在用什么色；**光标颜色跟随**：光标停在已有颜色/高亮的文字里时，色条临时显示该处实际颜色（带强调色边框、色条右端一枚强调色小圆点，以及「字体颜色：光标处 #7f274f」类提示），离开后恢复你原本选的颜色；**自定义颜色**统一为圆形「＋」入口（字体色与高亮一致），「恢复默认」清除颜色/高亮；「最近使用」与固定色块之间有分隔线。使用 Obsidian 支持的 `<span style="...">` 和原生 HTML 行内标签，离开 Obsidian 后部分 Markdown 编辑器可能无法完整显示。跨行或多段选区会自动按行拆分样式，标题、引用和列表前缀不会被包进样式标签。
+**HTML 增强格式**（需在插件设置中开启）：字号（下拉样式与段落样式、字体颜色一致，随光标同步显示当前字号，选「默认」可清除）；**段落对齐**（位于段落样式右侧的下拉，图标分别是左对齐 / 居中 / 右对齐 / 两端对齐，图标跟随光标所在段落，默认左对齐时用弱化色显示）：对齐后的段落写成一整行 HTML 块——正文为 `<div style="text-align: …">…</div>`，标题为 `<h2 style="text-align: …">…</h2>`；段落里的行内 Markdown（加粗、斜体、删除线、高亮、行内代码、链接、双链以及已有的 `<span>` 颜色）会同步转成对应的 HTML；再次点击当前生效项或选「左对齐」会把块拆回普通 Markdown，撤销一步即可回到对齐前；选中多段时一次全部对齐。列表、引用、表格、代码块、公式、脚注、嵌入、含 `#标签` 的段落以及已有 HTML 块会保持不动，并在提示里列出跳过原因。使用 Obsidian 支持的 `<span style="...">` 和原生 HTML 行内标签，离开 Obsidian 后部分 Markdown 编辑器可能无法完整显示（对齐块是把整段存成 HTML，取舍最大：Obsidian 的实时预览与阅读视图都能正常渲染，但在其他编辑器里可能显示不全）；「左对齐」「清除格式」「移除 HTML 文字样式」都会把对齐块拆回 Markdown。字体颜色（内置 60 色色板与自定义颜色，顶栏与浮动栏的色条双向联动）；高亮与背景颜色（常用色板与自定义颜色，同样双向联动）；**最近使用颜色**按色板分别保存（字体色与高亮色互不干扰），重启后仍保留（写入插件 `data.json`，仅存 `#rrggbb`）；**当前色选中环**：与当前颜色一致的色块带强调色描边，一眼看出正在用什么色；**光标颜色跟随**：光标停在已有颜色/高亮的文字里时，色条临时显示该处实际颜色（带强调色边框、色条右端一枚强调色小圆点，以及「字体颜色：光标处 #7f274f」类提示），离开后恢复你原本选的颜色；**自定义颜色**统一为圆形「＋」入口（字体色与高亮一致），「恢复默认」清除颜色/高亮；「最近使用」与固定色块之间有分隔线。跨行或多段选区会自动按行拆分样式，标题、引用和列表前缀不会被包进样式标签。
 
 **格式刷**：选中带格式的文字 → 点击格式刷 → 选中目标文字 → 再次点击格式刷；按 `Esc` 取消。**双击格式刷可锁定**：锁定后每选中一处目标点一次就连续刷一处，按钮显示锁定双环状态；再次双击、无选区时单击或按 `Esc` 退出。支持加粗、斜体、删除线、高亮、行内代码、下划线、上下标、字体颜色、字号、背景色，以及标题、列表、待办和引用等段落格式。
 
@@ -185,9 +188,9 @@ DocFlow Toolbar does not collect, upload or analyze any note content. All format
 
 **按钮布局与预设**（设置 → DocFlow Toolbar → 按钮布局）：顶栏按钮与选中文字浮动栏按钮各有列表，勾选显示/隐藏，拖动行首手柄或用上下箭头调整顺序，标注 **HTML** 的按钮仅在开启 HTML 增强格式时出现；顶栏、「更多」菜单与浮动栏共用同一份配置，改动立即在所有位置生效。提供三个预设：**精简**（隐藏使用频率较低的按钮）、**标准**（默认布局）、**完整**（显示全部按钮并打开「显示更多格式」）。**恢复默认按钮布局**只把顶栏和浮动栏的按钮显隐与顺序恢复为默认，不影响其他设置和颜色；**恢复默认设置**则把设置、按钮布局和最近使用颜色一并还原。
 
-**命令与快捷键**：常用操作都注册为 Obsidian 命令，可在「设置 → 快捷键」搜索 `DocFlow` 绑定，包括撤销/重做、加粗/斜体/下划线/删除线/高亮/行内代码/上下标/清除格式/格式刷、正文与 1–6 级标题、各类列表与引用、插入链接/双链/脚注、切换注释、移除链接、应用当前字体颜色、应用当前高亮颜色、移除 HTML 文字样式、切换紧凑模式、切换选中文字浮动工具栏。某命令已绑定快捷键时，对应按钮的悬停提示会显示该按键（如 `加粗 (Ctrl+Shift+B)`），修改快捷键后提示随之刷新。
+**命令与快捷键**：常用操作都注册为 Obsidian 命令，可在「设置 → 快捷键」搜索 `DocFlow` 绑定，包括撤销/重做、加粗/斜体/下划线/删除线/高亮/行内代码/上下标/清除格式/格式刷、正文与 1–6 级标题、各类列表与引用、插入链接/双链/脚注、切换注释、移除链接、应用当前字体颜色、应用当前高亮颜色、移除 HTML 文字样式、段落对齐（左对齐 / 居中 / 右对齐 / 两端对齐）、切换紧凑模式、切换选中文字浮动工具栏。某命令已绑定快捷键时，对应按钮的悬停提示会显示该按键（如 `加粗 (Ctrl+Shift+B)`），修改快捷键后提示随之刷新。
 
-**键盘操作**：段落样式、字号与各色板下拉支持 `Enter` / `空格` 打开、`↑` / `↓` 移动、`Home` / `End` 跳到首尾、`Enter` 选择、`Esc` 关闭并把焦点还给触发按钮。色板从键盘打开时焦点先落在当前色块上，方向键只在同一组色块内移动（「最近使用」与固定色块互不串位），并自动跳过不可用项。
+**键盘操作**：段落样式、对齐、字号与各色板下拉支持 `Enter` / `空格` 打开、`↑` / `↓` 移动、`Home` / `End` 跳到首尾、`Enter` 选择、`Esc` 关闭并把焦点还给触发按钮。色板从键盘打开时焦点先落在当前色块上，方向键只在同一组色块内移动（「最近使用」与固定色块互不串位），并自动跳过不可用项。
 
 **界面语言**：工具栏、菜单、提示和设置页会自动跟随 Obsidian 的界面语言：Obsidian 使用中文时显示中文，其余语言显示英文。
 
@@ -206,7 +209,7 @@ DocFlow Toolbar does not collect, upload or analyze any note content. All format
 
 - **预览与预设**：工具栏预览（按当前设置实时生成、不可点击，随图标大小/紧凑模式/HTML 格式/按钮显隐与顺序即时变化）；按钮预设（精简 / 标准 / 完整）。
 - **外观**：图标大小（默认 15px）、紧凑模式（缩小按钮尺寸与间距，让更多按钮在一行内显示）、顶部吸顶。
-- **功能**：HTML 增强格式、选中文字浮动工具栏、显示更多格式、跟随当前格式更新（光标移动时同步段落样式、字号、按钮状态与光标处颜色）。
+- **功能**：HTML 增强格式（含段落对齐）、选中文字浮动工具栏、显示更多格式、跟随当前格式更新（光标移动时同步段落样式、对齐、字号、按钮状态与光标处颜色）。
 - **按钮布局**：顶栏按钮、选中文字浮动栏按钮（拖动或箭头排序，勾选控制显隐）、恢复默认按钮布局（只还原按钮显隐与顺序）。
 - **其他**：重新挂载工具栏、恢复默认设置。
 
@@ -231,6 +234,7 @@ node test-inline-span.cjs
 node test-color-cursor.cjs
 node test-settings.cjs
 node test-history.cjs
+node test-align.cjs
 ```
 
 ### 隐私
