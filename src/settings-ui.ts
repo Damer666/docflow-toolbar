@@ -25,6 +25,8 @@ export interface SettingsUiContext {
   /** 恢复默认设置（整页重绘设置面板）。 */
   resetAll(): Promise<void>;
   remountToolbar(): void;
+  /** 打开内置使用说明弹窗。 */
+  openHelp(): void;
   /** 设置标签页登记预览宿主元素，之后设置变化时由标签页重绘预览。 */
   registerPreviewHost(host: HTMLElement): void;
 }
@@ -207,6 +209,16 @@ export function buildPreview(settings: DocToolbarSettings, t: UiStrings): HTMLEl
     wrap.appendChild(buildBar("float"));
   }
   return wrap;
+}
+
+/** 设置页顶部：第一次用？打开内置使用说明。 */
+export function attachHelpEntry(setting: Setting, ctx: SettingsUiContext): void {
+  const t = ctx.t;
+  setting.setName(t.helpEntryName).setDesc(t.helpEntryDesc);
+  setting.settingEl.addClass("docflow-setting-help");
+  setting.addButton((button) =>
+    button.setButtonText(t.helpEntryButton).onClick(() => ctx.openHelp()),
+  );
 }
 
 /** 设置页：顶部实时预览（宿主由标签页登记并重绘）。 */

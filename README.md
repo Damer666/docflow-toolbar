@@ -6,6 +6,8 @@ A lightweight, handy editing toolbar for Obsidian. Common formatting actions are
 
 ![DocFlow Toolbar above a formatted note in Obsidian](./images/docflow-toolbar-main.png)
 
+![One-time welcome dialog shown after a fresh install, with a one-click button to enable HTML enhanced formatting](./images/docflow-toolbar-welcome.png)
+
 ![Font color palette with 60 built-in colors, recently used colors and custom colors](./images/docflow-toolbar-colors.png)
 
 ![Floating toolbar with a caret pointing at the selected text](./images/docflow-toolbar-floating.png)
@@ -75,6 +77,15 @@ In **Settings → DocFlow Toolbar → Button layout**:
 - **Reset button layout** restores the default visibility and order of the top and floating toolbars only, keeping other settings and colors.
 - **Reset to defaults** restores all settings, the button layout and recently used colors.
 
+### First-run guide and usage help
+
+There is no separate "after install" hook in Obsidian, so the plugin treats a completely empty plugin data file (a fresh install) as the trigger: after the workspace is ready, a one-time welcome dialog appears. Existing users upgrading never see it, and the flag is saved immediately so reloading or restarting does not show it again. Nothing is written into your vault.
+
+- The dialog highlights the four things worth knowing first: **HTML enhanced formatting is off by default** (it unlocks font size, text color, highlight / background color and paragraph alignment), the toolbar can be reordered and shown/hidden or switched between presets, selecting text brings up the floating toolbar, and every action is available as a command.
+- **Enable HTML enhanced formatting** turns the setting on, saves it, refreshes the toolbar and shows a confirmation notice in one click; **Open settings** jumps straight to this plugin's settings tab; **View usage guide** opens the built-in guide. Close it with the × button, `Esc`, or by clicking outside.
+- The **usage guide** is bundled with the plugin and works offline, following Obsidian's interface language (Chinese / English). It covers the top and floating toolbars, HTML enhanced formatting, paragraph alignment, text color and highlight, useful settings, and commands / hotkeys.
+- The guide stays available afterwards from the **⋯ More** menu → **Usage help**, the **New here?** row at the top of the plugin settings → **Open usage guide**, the command **Open usage guide**, or the command ID `docflow-toolbar:open-help`.
+
 ### Commands and hotkeys
 
 Common actions are registered as Obsidian commands, so you can bind any of them in **Settings → Hotkeys** (search for "DocFlow"):
@@ -84,6 +95,7 @@ Common actions are registered as Obsidian commands, so you can bind any of them 
 - Text color: apply current text color; Highlight: apply current highlight color; Remove HTML text styles
 - Alignment: Align left, Center, Align right, Justify
 - Toggle compact mode; Toggle selection floating toolbar
+- Open usage guide
 
 When a command already has a hotkey bound, the tooltip of the matching toolbar button shows it, e.g. "Bold (Ctrl+Shift+B)". The hints refresh after you change hotkeys.
 
@@ -91,6 +103,7 @@ When a command already has a hotkey bound, the tooltip of the matching toolbar b
 
 - **Dropdowns** (Paragraph style, Alignment, Font size, and the color palettes): press `Enter` / `Space` to open, `↑` / `↓` to move, `Home` / `End` to jump to the first / last item, `Enter` to choose, `Esc` to close and return focus to the trigger.
 - **Color palettes**: when opened from the keyboard, focus starts on the current swatch; arrow keys move within the same grid section (Recently used and fixed swatches do not cross over) and skip disabled items.
+- **Welcome and usage guide dialogs**: press `Esc` or click the × button to close; buttons are reachable with `Tab` / `Enter`.
 
 ### Interface language
 
@@ -117,7 +130,7 @@ Once the plugin is approved in the directory, search for `DocFlow Toolbar` in **
 
 ## Settings
 
-The settings page is grouped into five sections:
+The settings page starts with a **New here?** row that opens the built-in usage guide, followed by five sections:
 
 - **Preview & presets**
   - **Toolbar preview**: a live, non-clickable preview of the toolbar that updates as you change settings (icon size, compact mode, HTML formatting, button visibility and order, etc.).
@@ -160,6 +173,7 @@ node test-color-cursor.cjs
 node test-settings.cjs
 node test-history.cjs
 node test-align.cjs
+node test-onboarding.cjs
 ```
 
 ## Privacy
@@ -178,6 +192,8 @@ DocFlow Toolbar does not collect, upload or analyze any note content. All format
 
 ### 功能
 
+**首次安装引导与使用帮助**：全新安装（插件还没有任何已保存数据）时，等 Obsidian 布局就绪后会弹出一次性欢迎弹窗；老用户升级不会看到，弹窗展示后立即写入标记，重载或重启也不会重复弹出，并且不会在你的笔记库里新建任何文件。弹窗说明四件事：**HTML 增强格式默认关闭**（开启后解锁字号、字体颜色、高亮 / 背景色和段落对齐）、顶栏可以拖动排序 / 勾选显隐 / 切换预设、划词会弹出浮动工具栏、所有功能都有命令。底部三个按钮：「开启 HTML 增强格式」一键开启、保存设置、刷新工具栏并弹出提示；「打开设置」直接跳到本插件设置页；「查看使用说明」打开内置帮助。可用 ×、`Esc` 或点击外部关闭。**使用说明**随插件内置、离线可看，自动跟随 Obsidian 界面语言（中文 / 英文），涵盖顶栏与浮动栏、HTML 增强格式、段落对齐、字体颜色与高亮、常用设置、命令与快捷键；之后还可在工具栏「⋯ 更多」→「使用帮助」、设置页顶部「第一次用？」→「打开使用说明」、命令「打开使用说明」（ID `docflow-toolbar:open-help`）再次打开。
+
 **基础格式**：撤销与重做（没有可撤销 / 可重做的历史时对应按钮自动置灰）；正文与 1–6 级标题；加粗、斜体、下划线、删除线；高亮与行内代码；无序列表、有序列表、待办事项与引用；链接、双链、附件与表格；代码块、提示框与分割线；上标与下标；脚注（自动编号并在文末生成对应定义）；注释（`%%...%%`，可切换显示/隐藏）；插入当前日期与时间；移除链接并保留显示文字。
 
 **HTML 增强格式**（需在插件设置中开启）：字号（下拉样式与段落样式、字体颜色一致，随光标同步显示当前字号，选「默认」可清除）；**段落对齐**（位于段落样式右侧的下拉，图标分别是左对齐 / 居中 / 右对齐 / 两端对齐，图标跟随光标所在段落，默认左对齐时用弱化色显示）：对齐后的段落写成一整行 HTML 块——正文为 `<div style="text-align: …">…</div>`，标题为 `<h2 style="text-align: …">…</h2>`；段落里的行内 Markdown（加粗、斜体、删除线、高亮、行内代码、链接、双链以及已有的 `<span>` 颜色）会同步转成对应的 HTML；再次点击当前生效项或选「左对齐」会把块拆回普通 Markdown，撤销一步即可回到对齐前；选中多段时一次全部对齐。列表、引用、表格、代码块、公式、脚注、嵌入、含 `#标签` 的段落以及已有 HTML 块会保持不动，并在提示里列出跳过原因。使用 Obsidian 支持的 `<span style="...">` 和原生 HTML 行内标签，离开 Obsidian 后部分 Markdown 编辑器可能无法完整显示（对齐块是把整段存成 HTML，取舍最大：Obsidian 的实时预览与阅读视图都能正常渲染，但在其他编辑器里可能显示不全）；「左对齐」「清除格式」「移除 HTML 文字样式」都会把对齐块拆回 Markdown。字体颜色（内置 60 色色板与自定义颜色，顶栏与浮动栏的色条双向联动）；高亮与背景颜色（常用色板与自定义颜色，同样双向联动）；**最近使用颜色**按色板分别保存（字体色与高亮色互不干扰），重启后仍保留（写入插件 `data.json`，仅存 `#rrggbb`）；**当前色选中环**：与当前颜色一致的色块带强调色描边，一眼看出正在用什么色；**光标颜色跟随**：光标停在已有颜色/高亮的文字里时，色条临时显示该处实际颜色（带强调色边框、色条右端一枚强调色小圆点，以及「字体颜色：光标处 #7f274f」类提示），离开后恢复你原本选的颜色；**自定义颜色**统一为圆形「＋」入口（字体色与高亮一致），「恢复默认」清除颜色/高亮；「最近使用」与固定色块之间有分隔线。跨行或多段选区会自动按行拆分样式，标题、引用和列表前缀不会被包进样式标签。
@@ -188,7 +204,7 @@ DocFlow Toolbar does not collect, upload or analyze any note content. All format
 
 **按钮布局与预设**（设置 → DocFlow Toolbar → 按钮布局）：顶栏按钮与选中文字浮动栏按钮各有列表，勾选显示/隐藏，拖动行首手柄或用上下箭头调整顺序，标注 **HTML** 的按钮仅在开启 HTML 增强格式时出现；顶栏、「更多」菜单与浮动栏共用同一份配置，改动立即在所有位置生效。提供三个预设：**精简**（隐藏使用频率较低的按钮）、**标准**（默认布局）、**完整**（显示全部按钮并打开「显示更多格式」）。**恢复默认按钮布局**只把顶栏和浮动栏的按钮显隐与顺序恢复为默认，不影响其他设置和颜色；**恢复默认设置**则把设置、按钮布局和最近使用颜色一并还原。
 
-**命令与快捷键**：常用操作都注册为 Obsidian 命令，可在「设置 → 快捷键」搜索 `DocFlow` 绑定，包括撤销/重做、加粗/斜体/下划线/删除线/高亮/行内代码/上下标/清除格式/格式刷、正文与 1–6 级标题、各类列表与引用、插入链接/双链/脚注、切换注释、移除链接、应用当前字体颜色、应用当前高亮颜色、移除 HTML 文字样式、段落对齐（左对齐 / 居中 / 右对齐 / 两端对齐）、切换紧凑模式、切换选中文字浮动工具栏。某命令已绑定快捷键时，对应按钮的悬停提示会显示该按键（如 `加粗 (Ctrl+Shift+B)`），修改快捷键后提示随之刷新。
+**命令与快捷键**：常用操作都注册为 Obsidian 命令，可在「设置 → 快捷键」搜索 `DocFlow` 绑定，包括撤销/重做、加粗/斜体/下划线/删除线/高亮/行内代码/上下标/清除格式/格式刷、正文与 1–6 级标题、各类列表与引用、插入链接/双链/脚注、切换注释、移除链接、应用当前字体颜色、应用当前高亮颜色、移除 HTML 文字样式、段落对齐（左对齐 / 居中 / 右对齐 / 两端对齐）、切换紧凑模式、切换选中文字浮动工具栏、打开使用说明。某命令已绑定快捷键时，对应按钮的悬停提示会显示该按键（如 `加粗 (Ctrl+Shift+B)`），修改快捷键后提示随之刷新。
 
 **键盘操作**：段落样式、对齐、字号与各色板下拉支持 `Enter` / `空格` 打开、`↑` / `↓` 移动、`Home` / `End` 跳到首尾、`Enter` 选择、`Esc` 关闭并把焦点还给触发按钮。色板从键盘打开时焦点先落在当前色块上，方向键只在同一组色块内移动（「最近使用」与固定色块互不串位），并自动跳过不可用项。
 
@@ -205,7 +221,7 @@ DocFlow Toolbar does not collect, upload or analyze any note content. All format
 
 ### 设置
 
-设置页分为五个分组：
+设置页顶部先有一行「第一次用？」，点「打开使用说明」可打开内置帮助；下方分为五个分组：
 
 - **预览与预设**：工具栏预览（按当前设置实时生成、不可点击，随图标大小/紧凑模式/HTML 格式/按钮显隐与顺序即时变化）；按钮预设（精简 / 标准 / 完整）。
 - **外观**：图标大小（默认 15px）、紧凑模式（缩小按钮尺寸与间距，让更多按钮在一行内显示）、顶部吸顶。
@@ -235,6 +251,7 @@ node test-color-cursor.cjs
 node test-settings.cjs
 node test-history.cjs
 node test-align.cjs
+node test-onboarding.cjs
 ```
 
 ### 隐私

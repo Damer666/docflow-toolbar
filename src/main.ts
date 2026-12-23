@@ -31,8 +31,10 @@ import {
   type TextAlignment,
 } from "./formatting";
 import { alignmentNotice, getStrings } from "./i18n";
+import { HelpModal, WelcomeModal, openPluginSettings } from "./onboarding";
 import {
   defaultButtonPrefs,
+  isFreshInstall,
   makeDefaultSettings,
   normalizeSettings,
   presetButtonPrefs,
@@ -40,6 +42,7 @@ import {
 } from "./settings";
 import {
   attachButtonEditor,
+  attachHelpEntry,
   attachPresets,
   attachPreview,
   attachRemount,
@@ -57,6 +60,8 @@ export default class DocToolbarPlugin extends Plugin {
   private mountedView: MarkdownView | null = null;
   private refreshTimer: number | null = null;
   private previewHost: HTMLElement | null = null;
+  /** 本次加载时是否没有任何已保存数据（全新安装）；只有这时才弹首次欢迎。 */
+  private freshInstall = false;
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -68,6 +73,7 @@ export default class DocToolbarPlugin extends Plugin {
     this.registerEvent(this.app.workspace.on("file-open", () => this.scheduleRefresh()));
 
     this.scheduleRefresh();
+    this.maybeShowWelcome();
   }
 
   onunload(): void {
@@ -78,7 +84,37 @@ export default class DocToolbarPlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    this.settings = normalizeSettings(await this.loadData());
+    const raw: unknown = await this.loadData();
+    this.freshInstall = isFreshInstall(raw);
+    this.settings = normalizeSettings(raw);
+  }
+
+  /** 全新安装：标记已展示并写入 data.json，等布局就绪后弹一次欢迎弹窗。 */
+  private maybeShowWelcome(): void {
+    if (!this.freshInstall || this.settings.welcomeSeen) return;
+    this.settings.welcomeSeen = true;
+    void this.saveSettings();
+    this.app.workspace.onLayoutReady(() => {
+      window.setTimeout(() => {
+        const t = getStrings();
+        new WelcomeModal({
+          app: this.app,
+          lang: t.lang,
+          onEnableHtml: async () => {
+            this.settings.htmlEnhanced = true;
+            await this.saveSettings();
+            new Notice(t.noticeHtmlEnabled);
+          },
+          onOpenSettings: () => openPluginSettings(this.app, this.manifest.id),
+          onOpenGuide: () => this.openHelp(),
+        }).open();
+      }, 500);
+    });
+  }
+
+  /** 打开内置离线使用说明（欢迎弹窗、⋯ 更多菜单、设置页与命令共用）。 */
+  openHelp(): void {
+    new HelpModal(this.app, getStrings().lang, this.manifest.version).open();
   }
 
   async saveSettings(): Promise<void> {
@@ -144,6 +180,7 @@ export default class DocToolbarPlugin extends Plugin {
       () => {
         void this.saveSettings();
       },
+      () => this.openHelp(),
     );
     if (toolbar.mount()) {
       this.toolbar = toolbar;
@@ -261,6 +298,13 @@ export default class DocToolbarPlugin extends Plugin {
         void this.saveSettings();
       },
     });
+    this.addCommand({
+      id: "open-help",
+      name: t.helpCommandName,
+      callback: () => {
+        this.openHelp();
+      },
+    });
   }
 
   private scheduleRefresh(): void {
@@ -329,6 +373,7 @@ class DocToolbarSettingTab extends PluginSettingTab {
         this.rerender();
       },
       remountToolbar: () => this.plugin.refreshToolbar(),
+      openHelp: () => this.plugin.openHelp(),
       registerPreviewHost: (host) => {
         this.previewHost = host;
         this.plugin.setPreviewHost(host);
@@ -359,6 +404,13 @@ class DocToolbarSettingTab extends PluginSettingTab {
     this.ctx = this.makeContext();
     const defaults = makeDefaultSettings();
     return [
+      {
+        type: "group",
+        cls: "docflow-settings-help-group",
+        items: [
+          { name: t.helpEntryName, desc: t.helpEntryDesc, render: (setting) => attachHelpEntry(setting, this.ctx) },
+        ],
+      },
       {
         type: "group",
         heading: t.settingsPreviewHeading,
@@ -454,6 +506,8 @@ class DocToolbarSettingTab extends PluginSettingTab {
     this.ctx = this.makeContext();
     this.plugin.setPreviewHost(null);
     this.previewHost = null;
+
+    attachHelpEntry(new Setting(containerEl), this.ctx);
 
     new Setting(containerEl).setName(t.settingsPreviewHeading).setHeading();
     attachPreview(new Setting(containerEl), this.ctx);

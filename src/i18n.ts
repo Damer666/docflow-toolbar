@@ -133,6 +133,12 @@ export interface UiStrings {
   commandApplyHighlightColor: string;
   commandToggleCompact: string;
   commandToggleFloating: string;
+  helpMenuLabel: string;
+  helpEntryName: string;
+  helpEntryDesc: string;
+  helpEntryButton: string;
+  helpCommandName: string;
+  noticeHtmlEnabled: string;
 }
 
 const ALIGN_REASON_ZH: Record<AlignmentSkipReason, string> = {
@@ -299,6 +305,12 @@ const ZH: UiStrings = {
   commandApplyHighlightColor: "应用当前高亮颜色",
   commandToggleCompact: "切换紧凑模式",
   commandToggleFloating: "切换选中文字浮动工具栏",
+  helpMenuLabel: "使用帮助",
+  helpEntryName: "第一次用？",
+  helpEntryDesc: "一页了解顶栏、HTML 增强格式和常用技巧，随时可以再次打开。",
+  helpEntryButton: "打开使用说明",
+  helpCommandName: "打开使用说明",
+  noticeHtmlEnabled: "已开启 HTML 增强格式：字号、字体颜色、高亮 / 背景色和段落对齐现在出现在顶栏。",
 };
 
 const EN: UiStrings = {
@@ -437,6 +449,12 @@ const EN: UiStrings = {
   commandApplyHighlightColor: "Apply current highlight color",
   commandToggleCompact: "Toggle compact mode",
   commandToggleFloating: "Toggle selection floating toolbar",
+  helpMenuLabel: "Usage help",
+  helpEntryName: "New here?",
+  helpEntryDesc: "A one-page tour of the toolbar, HTML enhanced formatting, and handy tips. Reopen it anytime.",
+  helpEntryButton: "Open usage guide",
+  helpCommandName: "Open usage guide",
+  noticeHtmlEnabled: "HTML enhanced formatting enabled: font size, text color, highlight / background, and paragraph alignment are now in the toolbar.",
 };
 
 /** Obsidian 应用语言（getLanguage 自 1.8.7 起提供，manifest 的 minAppVersion 已同步为 1.8.7）。 */

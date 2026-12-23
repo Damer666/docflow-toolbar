@@ -224,6 +224,7 @@ export class EditorToolbar {
     private settings: DocToolbarSettings,
     private readonly runCommand: (commandId: string) => void,
     private readonly persistSettings: () => void,
+    private readonly openHelp: () => void = () => {},
   ) {}
 
   mount(): boolean {
@@ -1930,6 +1931,12 @@ export class EditorToolbar {
     );
     menu.appendChild(
       this.makeMenuButton("remove-link", "unlink", this.t.removeLink, () => this.withEditor(removeLink)),
+    );
+    const helpSeparator = createDiv({ cls: "docflow-more-separator" });
+    helpSeparator.setAttribute("aria-hidden", "true");
+    menu.appendChild(helpSeparator);
+    menu.appendChild(
+      this.makeMenuButton("help", "book-open", this.t.helpMenuLabel, () => this.openHelp()),
     );
     details.appendChild(menu);
     this.registerItem("top", "more", details);

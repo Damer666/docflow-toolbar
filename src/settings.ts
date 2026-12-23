@@ -15,6 +15,8 @@ export interface DocToolbarSettings {
   sticky: boolean;
   showAdvanced: boolean;
   htmlEnhanced: boolean;
+  /** 首次安装的欢迎弹窗是否已展示（只用于全新安装的一次性引导，不影响重置设置后的行为）。 */
+  welcomeSeen: boolean;
   selectionToolbar: boolean;
   followFormatting: boolean;
   recentColors: Record<ColorChannel, string[]>;
@@ -194,11 +196,17 @@ export function makeDefaultSettings(): DocToolbarSettings {
     sticky: true,
     showAdvanced: true,
     htmlEnhanced: false,
+    welcomeSeen: false,
     selectionToolbar: true,
     followFormatting: true,
     recentColors: { "text-color": [], highlighter: [] },
     buttons: defaultButtonPrefs(),
   };
+}
+
+/** 没有任何已保存数据（全新安装）才弹首次欢迎；老用户升级不打扰。 */
+export function isFreshInstall(raw: unknown): boolean {
+  return raw === null || raw === undefined;
 }
 
 export function normalizeSettings(raw: unknown): DocToolbarSettings {
@@ -213,6 +221,7 @@ export function normalizeSettings(raw: unknown): DocToolbarSettings {
     sticky: loaded.sticky ?? defaults.sticky,
     showAdvanced: loaded.showAdvanced ?? defaults.showAdvanced,
     htmlEnhanced: loaded.htmlEnhanced ?? defaults.htmlEnhanced,
+    welcomeSeen: loaded.welcomeSeen ?? defaults.welcomeSeen,
     selectionToolbar: loaded.selectionToolbar ?? defaults.selectionToolbar,
     followFormatting: loaded.followFormatting ?? defaults.followFormatting,
     recentColors: normalizeRecentColors(loaded.recentColors),

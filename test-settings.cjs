@@ -34,6 +34,11 @@ eq("clamp low", S.normalizeSettings({ iconSize: 2 }).iconSize, 14);
 eq("clamp high", S.normalizeSettings({ iconSize: 99 }).iconSize, 24);
 eq("round", S.normalizeSettings({ iconSize: 17.6 }).iconSize, 18);
 eq("followFormatting false kept", S.normalizeSettings({ followFormatting: false }).followFormatting, false);
+eq("welcomeSeen default off", d.welcomeSeen, false);
+eq("welcomeSeen kept when true", S.normalizeSettings({ welcomeSeen: true }).welcomeSeen, true);
+eq("old data without welcomeSeen stays off", S.normalizeSettings({ htmlEnhanced: true }).welcomeSeen, false);
+ok("fresh install: null/undefined only", S.isFreshInstall(null) && S.isFreshInstall(undefined));
+ok("existing data is not fresh install", !S.isFreshInstall({}) && !S.isFreshInstall({ welcomeSeen: false }) && !S.isFreshInstall("x"));
 
 // 按钮顺序：保留用户顺序，过滤未知与重复，补齐缺失
 const prefs = S.normalizeButtonPrefs({
