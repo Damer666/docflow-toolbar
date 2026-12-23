@@ -175,7 +175,7 @@ const EN: OnboardingCopy = {
       title: "HTML enhanced formatting (off by default)",
       points: [
         "Turn it on under Settings → Features → HTML enhanced formatting, or with one click in the welcome dialog shown on first install.",
-        "What it adds: font size, text color (60 swatches + custom), highlight / background color, paragraph alignment, and Remove HTML styles.",
+        "What it adds: font size, text color (60 swatches + custom), highlight / background color, paragraph alignment, and Remove HTML text styles.",
         'These styles are written to notes as <span style="...">, <mark>, or HTML blocks. Other editors may not display them outside Obsidian, so check before cross-posting.',
       ],
     },
@@ -185,7 +185,7 @@ const EN: OnboardingCopy = {
       points: [
         "The button sits to the right of Paragraph style and offers Align left / Center / Align right / Justify.",
         'Alignment stores the whole paragraph as an HTML block (e.g. <div style="text-align: center">…</div>); headings become <h2 style="...">…</h2>.',
-        "Click the active option again, choose Align left, or use Clear formatting / Remove HTML styles to convert it back to plain Markdown.",
+        "Click the active option again, choose Align left, or use Clear formatting / Remove HTML text styles to convert it back to plain Markdown.",
         "Lists, blockquotes, tables, code blocks, math, footnotes, embeds, and paragraphs containing #tags are skipped with a notice.",
       ],
     },

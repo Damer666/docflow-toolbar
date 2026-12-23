@@ -182,11 +182,13 @@ export class HelpModal extends OnboardingModal {
     });
 
     const foot = root.createDiv({ cls: "docflow-guide-foot docflow-help-foot" });
-    foot.createEl("a", {
+    foot.createDiv({ cls: "docflow-help-foot-note", text: copy.helpFooter });
+    const footRow = foot.createDiv({ cls: "docflow-help-foot-row" });
+    footRow.createEl("a", {
       cls: "docflow-guide-repo",
       text: copy.repoLabel,
       attr: { href: REPO_URL, target: "_blank", rel: "noopener" },
     });
-    foot.createSpan({ cls: "docflow-guide-version", text: copy.version(this.version) });
+    footRow.createSpan({ cls: "docflow-guide-version", text: copy.version(this.version) });
   }
 }

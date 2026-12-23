@@ -1467,8 +1467,10 @@
   max-width: min(560px, calc(100vw - 28px));
 }
 
+/* 隐藏 Obsidian 自带的弹窗关闭按钮：1.15+ 是 .modal-header 里的 .modal-header-button，1.8.7–1.14 是 .modal-close-button，两套类名都隐藏，避免与自绘 × 重复。 */
 .modal.docflow-onboarding-modal .modal-header,
-.modal.docflow-onboarding-modal .modal-header-button {
+.modal.docflow-onboarding-modal .modal-header-button,
+.modal.docflow-onboarding-modal .modal-close-button {
   display: none;
 }
 
@@ -1810,6 +1812,17 @@
 }
 
 .docflow-guide-foot.docflow-help-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.docflow-help-foot-note {
+  color: var(--text-faint);
+}
+
+.docflow-help-foot-row {
   display: flex;
   align-items: center;
   justify-content: space-between;

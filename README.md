@@ -45,7 +45,7 @@ Enable **HTML enhanced formatting** in the plugin settings to use:
 - **Custom color** entry is a single round "+" button either way (text color and highlight); "Reset to default" clears the color / highlight
 - Recently used colors, presets, and custom colors are kept in the same palette, with a divider between "Recently used" and the fixed swatches
 
-Enhanced HTML formatting uses `<span style="...">` and native inline HTML tags supported by Obsidian. Alignment turns a paragraph into an HTML block (`<div>` / `<h1>`–`<h6>` with `text-align`), which is the part with the largest trade-off: it renders in Obsidian's Live Preview and Reading view, but outside Obsidian some Markdown editors may not render aligned blocks fully, and Markdown syntax inside the block is stored as HTML. Choosing Align left, Clear formatting or Remove HTML styles unwraps the block back to Markdown.
+Enhanced HTML formatting uses `<span style="...">` and native inline HTML tags supported by Obsidian. Alignment turns a paragraph into an HTML block (`<div>` / `<h1>`–`<h6>` with `text-align`), which is the part with the largest trade-off: it renders in Obsidian's Live Preview and Reading view, but outside Obsidian some Markdown editors may not render aligned blocks fully, and Markdown syntax inside the block is stored as HTML. Choosing Align left, Clear formatting or Remove HTML text styles unwraps the block back to Markdown.
 
 Selections spanning multiple lines or paragraphs are split per line so each line is styled independently; heading, blockquote and list prefixes are never wrapped inside style tags.
 
