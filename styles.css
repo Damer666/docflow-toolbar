@@ -75,7 +75,8 @@
 .docflow-floating-toolbar {
   --docflow-surface: var(--docflow-frame-surface);
   position: fixed;
-  z-index: 60;
+  /* 压在 Obsidian 弹窗层（--layer-modal，默认 50）之下：命令面板、帮助/欢迎弹窗等打开时不会浮在弹窗上面。 */
+  z-index: calc(var(--layer-modal, 50) - 1);
   display: flex;
   align-items: center;
   gap: 2px;

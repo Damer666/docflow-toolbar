@@ -67,6 +67,8 @@ When the window is narrow or the toolbar is too wide for the available space, th
 
 You can turn off the **Selection floating toolbar** in the plugin settings.
 
+The floating toolbar belongs to the window of the note you are editing and steps aside while a dialog is open in that window (the usage guide, the welcome dialog, the command palette, or the settings dialog on older Obsidian versions), then comes back when the dialog closes.
+
 ### Button layout and presets
 
 In **Settings → DocFlow Toolbar → Button layout**:
@@ -174,6 +176,7 @@ node test-settings.cjs
 node test-history.cjs
 node test-align.cjs
 node test-onboarding.cjs
+node test-floating-layer.cjs
 ```
 
 ## Privacy
@@ -200,7 +203,7 @@ DocFlow Toolbar does not collect, upload or analyze any note content. All format
 
 **格式刷**：选中带格式的文字 → 点击格式刷 → 选中目标文字 → 再次点击格式刷；按 `Esc` 取消。**双击格式刷可锁定**：锁定后每选中一处目标点一次就连续刷一处，按钮显示锁定双环状态；再次双击、无选区时单击或按 `Esc` 退出。支持加粗、斜体、删除线、高亮、行内代码、下划线、上下标、字体颜色、字号、背景色，以及标题、列表、待办和引用等段落格式。
 
-**选中文字浮动工具栏**：选中文字后出现在选区上方，空间不足时移到下方；带指向选区的小尖角，随位置上下翻转（栏在上方尖角朝下，在下方尖角朝上）。支持加粗、斜体、下划线、字体颜色、高亮/背景颜色、插入链接、插入双链、格式刷和清除格式。窗口较窄或按钮放不下时，放不下的按钮自动收进栏内的 **⋯**（更多）菜单而不是被裁切，菜单会自动选择朝上或朝下展开；溢出宽度在插件样式就绪后才测量，因此选中文字时在运行时重载插件，浮动栏也不会缩成一枚 **⋯**。可在设置中关闭。
+**选中文字浮动工具栏**：选中文字后出现在选区上方，空间不足时移到下方；带指向选区的小尖角，随位置上下翻转（栏在上方尖角朝下，在下方尖角朝上）。支持加粗、斜体、下划线、字体颜色、高亮/背景颜色、插入链接、插入双链、格式刷和清除格式。窗口较窄或按钮放不下时，放不下的按钮自动收进栏内的 **⋯**（更多）菜单而不是被裁切，菜单会自动选择朝上或朝下展开；溢出宽度在插件样式就绪后才测量，因此选中文字时在运行时重载插件，浮动栏也不会缩成一枚 **⋯**。可在设置中关闭。浮动工具栏始终跟随笔记所在窗口，并在该窗口打开弹窗时（使用说明、欢迎弹窗、命令面板，以及旧版 Obsidian 的设置弹窗）自动收起，关闭弹窗后恢复显示。
 
 **按钮布局与预设**（设置 → DocFlow Toolbar → 按钮布局）：顶栏按钮与选中文字浮动栏按钮各有列表，勾选显示/隐藏，拖动行首手柄或用上下箭头调整顺序，标注 **HTML** 的按钮仅在开启 HTML 增强格式时出现；顶栏、「更多」菜单与浮动栏共用同一份配置，改动立即在所有位置生效。提供三个预设：**精简**（隐藏使用频率较低的按钮）、**标准**（默认布局）、**完整**（显示全部按钮并打开「显示更多格式」）。**恢复默认按钮布局**只把顶栏和浮动栏的按钮显隐与顺序恢复为默认，不影响其他设置和颜色；**恢复默认设置**则把设置、按钮布局和最近使用颜色一并还原。
 
@@ -252,6 +255,7 @@ node test-settings.cjs
 node test-history.cjs
 node test-align.cjs
 node test-onboarding.cjs
+node test-floating-layer.cjs
 ```
 
 ### 隐私

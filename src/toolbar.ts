@@ -218,6 +218,23 @@ export class EditorToolbar {
   private floatingLayoutRetry = 0;
   private readonly t: UiStrings = getStrings();
 
+  /**
+   * 工具栏始终跟随编辑器所在的文档与窗口（弹出窗口 / 独立设置窗场景）。
+   * 不能用全局 activeDocument：设置窗获得焦点时它指向设置窗，会把浮动工具栏挂进设置窗。
+   */
+  private get doc(): Document {
+    return this.view.contentEl.ownerDocument;
+  }
+
+  private get win(): Window {
+    return this.doc.defaultView ?? window;
+  }
+
+  /** 当前文档里有弹窗打开（帮助 / 欢迎 / 命令面板 / 旧版设置弹窗等）时，浮动工具栏让位。 */
+  private hasOpenModal(): boolean {
+    return this.doc.querySelector(".modal-container") !== null;
+  }
+
   constructor(
     private readonly view: MarkdownView,
     private readonly app: App,
@@ -501,13 +518,13 @@ export class EditorToolbar {
     if (getComputedStyle(root).position !== "fixed") {
       if (this.floatingLayoutRetry < 30) {
         this.floatingLayoutRetry += 1;
-        window.requestAnimationFrame(() => this.updateFloatingToolbar());
+        this.win.requestAnimationFrame(() => this.updateFloatingToolbar());
       }
       return false;
     }
     this.floatingLayoutRetry = 0;
     const entries = this.visibleEntries("float");
-    const limit = Math.max(140, window.innerWidth - 16);
+    const limit = Math.max(140, this.win.innerWidth - 16);
     const naturalWidth = () => {
       root.classList.add("is-measuring");
       const width = root.scrollWidth;
@@ -645,8 +662,8 @@ export class EditorToolbar {
     const onPointerDown = (event: PointerEvent) => {
       if (!control.contains(event.target as Node)) setOpen(false);
     };
-    activeDocument.addEventListener("pointerdown", onPointerDown);
-    this.cleanup.push(() => activeDocument.removeEventListener("pointerdown", onPointerDown));
+    this.doc.addEventListener("pointerdown", onPointerDown);
+    this.cleanup.push(() => this.doc.removeEventListener("pointerdown", onPointerDown));
     this.bindDropdownKeyboard(control, trigger, menu, setOpen);
 
     control.append(trigger, menu);
@@ -742,8 +759,8 @@ export class EditorToolbar {
     const onPointerDown = (event: PointerEvent) => {
       if (!control.contains(event.target as Node)) setOpen(false);
     };
-    activeDocument.addEventListener("pointerdown", onPointerDown);
-    this.cleanup.push(() => activeDocument.removeEventListener("pointerdown", onPointerDown));
+    this.doc.addEventListener("pointerdown", onPointerDown);
+    this.cleanup.push(() => this.doc.removeEventListener("pointerdown", onPointerDown));
     this.bindDropdownKeyboard(control, trigger, menu, setOpen);
 
     control.append(trigger, menu);
@@ -833,7 +850,7 @@ export class EditorToolbar {
       }
       if (!isOpen()) return;
       if (key !== "ArrowDown" && key !== "ArrowUp" && key !== "Home" && key !== "End") return;
-      const active = activeDocument.activeElement as HTMLElement | null;
+      const active = this.doc.activeElement as HTMLElement | null;
       if (!active || active === trigger || !menu.contains(active)) return;
       const items = options();
       const index = items.indexOf(active);
@@ -1009,7 +1026,7 @@ export class EditorToolbar {
       action: () => this.withEditor((editor) => clearFormatting(editor)),
     });
     this.buildFloatingMore(root);
-    activeDocument.body.appendChild(root);
+    this.doc.body.appendChild(root);
   }
 
   private buildFloatingMore(root: HTMLElement): void {
@@ -1033,8 +1050,8 @@ export class EditorToolbar {
     const onPointerDown = (event: PointerEvent) => {
       if (!details.contains(event.target as Node)) details.open = false;
     };
-    activeDocument.addEventListener("pointerdown", onPointerDown);
-    this.cleanup.push(() => activeDocument.removeEventListener("pointerdown", onPointerDown));
+    this.doc.addEventListener("pointerdown", onPointerDown);
+    this.cleanup.push(() => this.doc.removeEventListener("pointerdown", onPointerDown));
 
     const caret = createSpan();
     caret.className = "docflow-floating-caret";
@@ -1047,14 +1064,19 @@ export class EditorToolbar {
   private updateFloatingToolbar(): void {
     const root = this.floatingRoot;
     if (!root) return;
-    if (!this.settings.selectionToolbar || !this.view.editor.getSelection() || this.visibleEntries("float").length === 0) {
+    if (
+      !this.settings.selectionToolbar ||
+      !this.view.editor.getSelection() ||
+      this.visibleEntries("float").length === 0 ||
+      this.hasOpenModal()
+    ) {
       root.hidden = true;
       return;
     }
     root.hidden = false;
     const layoutKey = [
       this.floatSignature,
-      window.innerWidth,
+      this.win.innerWidth,
       this.settings.selectionToolbar ? "1" : "0",
     ].join("|");
     if (layoutKey !== this.floatLayoutKey && this.layoutFloatingOverflow()) {
@@ -1066,7 +1088,11 @@ export class EditorToolbar {
   private positionFloatingToolbar(): void {
     const root = this.floatingRoot;
     if (!root || root.hidden) return;
-    const domSelection = window.getSelection();
+    if (this.hasOpenModal()) {
+      root.hidden = true;
+      return;
+    }
+    const domSelection = this.win.getSelection();
     if (!domSelection || domSelection.rangeCount === 0 || domSelection.isCollapsed) {
       root.hidden = true;
       return;
@@ -1093,7 +1119,7 @@ export class EditorToolbar {
     const selectionCenter = (selectionRect.left + selectionRect.right) / 2;
     const left = Math.max(
       viewportPadding,
-      Math.min(window.innerWidth - width - viewportPadding, selectionCenter - width / 2),
+      Math.min(this.win.innerWidth - width - viewportPadding, selectionCenter - width / 2),
     );
     let top = selectionRect.top - height - gap;
     let placement = "above";
@@ -1101,7 +1127,7 @@ export class EditorToolbar {
       top = selectionRect.bottom + gap;
       placement = "below";
     }
-    if (top + height > window.innerHeight - viewportPadding) {
+    if (top + height > this.win.innerHeight - viewportPadding) {
       top = Math.max(viewportPadding, selectionRect.top - height - gap);
       placement = "above";
     }
@@ -1184,8 +1210,8 @@ export class EditorToolbar {
     const onPointerDown = (event: PointerEvent) => {
       if (!control.contains(event.target as Node)) setOpen(false);
     };
-    activeDocument.addEventListener("pointerdown", onPointerDown);
-    this.cleanup.push(() => activeDocument.removeEventListener("pointerdown", onPointerDown));
+    this.doc.addEventListener("pointerdown", onPointerDown);
+    this.cleanup.push(() => this.doc.removeEventListener("pointerdown", onPointerDown));
     this.bindDropdownKeyboard(control, trigger, menu, setOpen);
 
     control.append(trigger, menu);
@@ -1493,7 +1519,7 @@ export class EditorToolbar {
       if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "ArrowUp" && key !== "ArrowDown" && key !== "Home" && key !== "End") {
         return;
       }
-      const active = activeDocument.activeElement as HTMLElement | null;
+      const active = this.doc.activeElement as HTMLElement | null;
       if (!active || !active.classList.contains("docflow-color-swatch")) return;
       // 在当前色块所在的 6 列网格内移动（「最近使用」是独立网格，不参与行列计算）。
       const grid = active.closest(".docflow-color-grid") ?? palette;
@@ -1522,8 +1548,8 @@ export class EditorToolbar {
     const onPointerDown = (event: PointerEvent) => {
       if (!details.contains(event.target as Node)) setOpen(false);
     };
-    activeDocument.addEventListener("pointerdown", onPointerDown);
-    this.cleanup.push(() => activeDocument.removeEventListener("pointerdown", onPointerDown));
+    this.doc.addEventListener("pointerdown", onPointerDown);
+    this.cleanup.push(() => this.doc.removeEventListener("pointerdown", onPointerDown));
 
     // 登记控件根节点：用于「跟随光标」样式与提示。
     const channel: ColorChannel = glyph === "text-color" ? "text-color" : "highlighter";
@@ -1946,8 +1972,8 @@ export class EditorToolbar {
     const onPointerDown = (event: PointerEvent) => {
       if (!details.contains(event.target as Node)) details.open = false;
     };
-    activeDocument.addEventListener("pointerdown", onPointerDown);
-    this.cleanup.push(() => activeDocument.removeEventListener("pointerdown", onPointerDown));
+    this.doc.addEventListener("pointerdown", onPointerDown);
+    this.cleanup.push(() => this.doc.removeEventListener("pointerdown", onPointerDown));
   }
 
   private addButton(root: HTMLElement, spec: ButtonSpec): void {
@@ -2106,7 +2132,7 @@ export class EditorToolbar {
 
   private bindEditorEvents(): void {
     const scheduleUpdate = () => {
-      const activeElement = activeDocument.activeElement;
+      const activeElement = this.doc.activeElement;
       if (
         (activeElement && this.root?.contains(activeElement)) ||
         (activeElement && this.floatingRoot?.contains(activeElement))
@@ -2119,19 +2145,19 @@ export class EditorToolbar {
       this.cleanup.push(() => this.view.contentEl.removeEventListener(eventName, scheduleUpdate));
     });
 
-    activeDocument.addEventListener("selectionchange", scheduleUpdate);
-    this.cleanup.push(() => activeDocument.removeEventListener("selectionchange", scheduleUpdate));
+    this.doc.addEventListener("selectionchange", scheduleUpdate);
+    this.cleanup.push(() => this.doc.removeEventListener("selectionchange", scheduleUpdate));
 
     const cancelFormatPainter = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || !this.copiedFormat) return;
       this.resetFormatPainter(true);
     };
-    activeDocument.addEventListener("keydown", cancelFormatPainter);
-    this.cleanup.push(() => activeDocument.removeEventListener("keydown", cancelFormatPainter));
+    this.doc.addEventListener("keydown", cancelFormatPainter);
+    this.cleanup.push(() => this.doc.removeEventListener("keydown", cancelFormatPainter));
 
     const repositionFloatingToolbar = () => this.positionFloatingToolbar();
-    window.addEventListener("scroll", repositionFloatingToolbar, true);
-    this.cleanup.push(() => window.removeEventListener("scroll", repositionFloatingToolbar, true));
+    this.win.addEventListener("scroll", repositionFloatingToolbar, true);
+    this.cleanup.push(() => this.win.removeEventListener("scroll", repositionFloatingToolbar, true));
 
     const onWindowResize = () => {
       this.reflowOverflow();
@@ -2139,12 +2165,17 @@ export class EditorToolbar {
       this.floatLayoutKey = "";
       this.updateFloatingToolbar();
     };
-    window.addEventListener("resize", onWindowResize);
-    this.cleanup.push(() => window.removeEventListener("resize", onWindowResize));
+    this.win.addEventListener("resize", onWindowResize);
+    this.cleanup.push(() => this.win.removeEventListener("resize", onWindowResize));
 
     const onWindowFocus = () => this.refreshHotkeyHints();
-    window.addEventListener("focus", onWindowFocus);
-    this.cleanup.push(() => window.removeEventListener("focus", onWindowFocus));
+    this.win.addEventListener("focus", onWindowFocus);
+    this.cleanup.push(() => this.win.removeEventListener("focus", onWindowFocus));
+
+    // 弹窗（帮助 / 欢迎 / 命令面板 / 旧版设置弹窗）打开或关闭时，立即收起或恢复浮动工具栏。
+    const modalObserver = new MutationObserver(() => this.updateFloatingToolbar());
+    modalObserver.observe(this.doc.body, { childList: true });
+    this.cleanup.push(() => modalObserver.disconnect());
 
     const manager = this.hotkeyManager();
     if (manager?.on) {
